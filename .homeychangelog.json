@@ -1,0 +1,20 @@
+{
+  "1.0.0": {
+    "en": "First version"
+  },
+  "1.0.1": {
+    "en": "Text changes"
+  },
+  "1.1.0": {
+    "en": "Added API support and a Widget"
+  },
+  "1.1.1": {
+    "en": "Added API support and a Widget"
+  },
+  "1.0.2": {
+    "en": "Added item type as a tag and updated the app tagline"
+  },
+  "1.0.3": {
+    "en": "Fixed ItemAdded trigger to properly handle new media additions, added smart title formatting for TV series (now shows 'Series Name - Episode Name'), movies continue to show just the movie title"
+  }
+}

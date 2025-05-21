@@ -1,0 +1,59 @@
+/* Ensure body takes full height and remove margin */
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden; /* Prevent body scrollbars */
+    background-color: var(--homey-background-color); /* Use Homey background */
+}
+
+/* Container for the horizontally scrolling items */
+#items {
+    height: 100%; /* Fill the body height */
+    white-space: nowrap; /* Prevent items from wrapping vertically */
+    font-size: 0; /* Remove whitespace between inline-block items */
+    overflow-x: scroll; /* Allow horizontal scrolling */
+    overflow-y: hidden; /* Hide vertical scrollbar */
+    padding: var(--homey-su-4, 16px); /* Use Homey spacing unit for padding */
+    box-sizing: border-box; /* Include padding in height calculation */
+    /* Add scrollbar styling if desired (optional, browser-specific) */
+    -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+}
+
+/* Individual item styling */
+.item {
+    display: inline-block; /* Arrange items horizontally */
+    position: relative;
+    vertical-align: top; /* Align items to the top */
+    margin-right: var(--homey-su-4, 16px); /* Space between items */
+    height: 170px; /* Fill container height minus padding */
+    aspect-ratio: 0.6666666667; /* Maintain ~2:3 aspect ratio (width calculated from height) */
+    border-radius: 5px; /* Rounded corners */
+    overflow: hidden; /* Clip background image */
+    background-position: center center; /* Center the background image */
+    background-repeat: no-repeat;
+    background-size: cover; /* Scale image to cover the div */
+    background-color: var(--homey-color-mono-100, #eee); /* Placeholder background */
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2); /* Subtle shadow */
+    cursor: default; /* Indicate it's not interactive (unless made so later) */
+}
+
+/* Remove margin from the last item */
+.item:last-child {
+    margin-right: 0;
+}
+
+/* Styling for placeholder text if needed */
+.placeholder-text {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+    font-size: 14px; /* Reset font size from parent */
+    color: var(--homey-text-color-light, #999);
+    white-space: normal; /* Allow placeholder text to wrap */
+}
+.error-text {
+    color: var(--homey-text-color-danger, red);
+}
+

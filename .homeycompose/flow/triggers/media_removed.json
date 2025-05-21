@@ -1,0 +1,18 @@
+{
+    "title": {
+      "en": "Media removed"
+    },
+    "hint": {
+      "en": "Triggers when media is removed from the Jellyfin library."
+    },
+    "args": [],
+    "tokens": [
+      {
+        "name": "mediaTitle",
+        "type": "string",
+        "title": { "en": "Media Title" },
+        "example": { "en": "Old Movie" }
+      }
+    ]
+  }
+  

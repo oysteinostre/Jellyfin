@@ -1,0 +1,14 @@
+{
+  "name": {
+    "en": "Jellyfin Recently Added"
+  },
+  "settings": [],
+  "transparent": false,
+  "reload": false,
+  "api": {
+    "getRecentItems": {
+      "method": "GET",
+      "path": "/items"
+    }
+  }
+}

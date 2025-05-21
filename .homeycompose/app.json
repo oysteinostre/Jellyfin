@@ -1,0 +1,130 @@
+{
+  "id": "com.jellyfin.server",
+  "version": "1.0.3",
+  "compatibility": ">=12.1.0",
+  "sdk": 3,
+  "brandColor": "#007ca6",
+  "images": {
+    "small": "/assets/images/small.jpg",
+    "large": "/assets/images/large.jpg",
+    "xlarge": "/assets/images/xlarge.jpg"
+  },
+  "name": {
+    "en": "Jellyfin"
+  },
+  "description": {
+    "en": "Your media, wherever you are"
+  },
+  "category": "video",
+  "author": {
+    "name": "Øystein Østre",
+    "email": "oystein.ostre@gmail.com"
+  },
+  "api": {
+    "getWebhookUrl": {
+      "method": "get",
+      "path": "/webhookurl"
+    },
+    "postJellyfinWebhook": {
+      "method": "post",
+      "path": "/jellyfin",
+      "public": true
+    },
+    "getRecentItems": {
+      "method": "get",
+      "path": "/items"
+    }
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "media_played",
+        "title": {
+          "en": "Media playback started"
+        },
+        "args": []
+      },
+      {
+        "id": "media_added",
+        "title": {
+          "en": "New media added to library"
+        },
+        "args": []
+      },
+      {
+        "id": "media_removed",
+        "title": {
+          "en": "Media removed from library"
+        },
+        "args": []
+      },
+      {
+        "id": "media_stopped",
+        "title": {
+          "en": "Media playback stopped"
+        },
+        "args": []
+      }
+    ],
+    "actions": [
+      {
+        "id": "resume_playback",
+        "title": {
+          "en": "Resume Jellyfin Playback"
+        },
+        "args": []
+      },
+      {
+        "id": "refresh_library",
+        "title": {
+          "en": "Refresh Jellyfin Library"
+        },
+        "titleFormatted": {
+          "en": "Refresh Jellyfin Library"
+        },
+        "hint": {
+          "en": "Triggers a scan of the Jellyfin library for new and updated media."
+        },
+        "args": []
+      },
+      {
+        "id": "pause_playback",
+        "title": {
+          "en": "Pause Jellyfin Playback"
+        },
+        "titleFormatted": {
+          "en": "Pause Jellyfin Playback for user [[userName]] on device [[deviceName]]"
+        },
+        "hint": {
+          "en": "Pauses the currently playing media on a specific Jellyfin user/device."
+        },
+        "args": [
+          {
+            "name": "userName",
+            "type": "text",
+            "title": {
+              "en": "User Name"
+            },
+            "placeholder": {
+              "en": "Enter the Jellyfin user name"
+            }
+          },
+          {
+            "name": "deviceName",
+            "type": "text",
+            "title": {
+              "en": "Device Name"
+            },
+            "placeholder": {
+              "en": "Enter the Jellyfin device name"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "icons": {
+    "svg": "/assets/icon.svg",
+    "png": "/assets/icon.png"
+  }
+}

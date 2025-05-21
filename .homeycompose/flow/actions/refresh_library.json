@@ -1,0 +1,13 @@
+{
+    "id": "refresh_library",
+    "title": {
+      "en": "Refresh Jellyfin Library"
+    },
+    "titleFormatted": {
+      "en": "Refresh Jellyfin Library"
+    },
+    "hint": {
+      "en": "Triggers a scan of the Jellyfin library for new and updated media."
+    },
+    "args": [] 
+}

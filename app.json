@@ -1,0 +1,284 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.jellyfin.server",
+  "version": "1.0.3",
+  "compatibility": ">=12.1.0",
+  "sdk": 3,
+  "brandColor": "#007ca6",
+  "images": {
+    "small": "/assets/images/small.jpg",
+    "large": "/assets/images/large.jpg",
+    "xlarge": "/assets/images/xlarge.jpg"
+  },
+  "name": {
+    "en": "Jellyfin"
+  },
+  "description": {
+    "en": "Your media, wherever you are"
+  },
+  "category": "video",
+  "author": {
+    "name": "Øystein Østre",
+    "email": "oystein.ostre@gmail.com"
+  },
+  "api": {
+    "getWebhookUrl": {
+      "method": "get",
+      "path": "/webhookurl"
+    },
+    "postJellyfinWebhook": {
+      "method": "post",
+      "path": "/jellyfin",
+      "public": true
+    },
+    "getRecentItems": {
+      "method": "get",
+      "path": "/items"
+    }
+  },
+  "icons": {
+    "svg": "/assets/icon.svg",
+    "png": "/assets/icon.png"
+  },
+  "flow": {
+    "triggers": [
+      {
+        "title": {
+          "en": "New media added"
+        },
+        "hint": {
+          "en": "Triggers when new media is added."
+        },
+        "args": [],
+        "tokens": [
+          {
+            "type": "string",
+            "name": "mediaTitle",
+            "title": {
+              "en": "Media Title"
+            },
+            "example": {
+              "en": "Interstellar"
+            }
+          },
+          {
+            "name": "itemType",
+            "type": "string",
+            "title": {
+              "en": "Item Type"
+            },
+            "example": {
+              "en": "Movie"
+            }
+          }
+        ],
+        "id": "media_added"
+      },
+      {
+        "title": {
+          "en": "Media playback started"
+        },
+        "hint": {
+          "en": "Triggers when media playback begins on Jellyfin."
+        },
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string",
+            "title": {
+              "en": "Media Title"
+            },
+            "example": {
+              "en": "Fight Club"
+            }
+          },
+          {
+            "name": "userName",
+            "type": "string",
+            "title": {
+              "en": "User Name"
+            },
+            "example": {
+              "en": "Bernard"
+            }
+          },
+          {
+            "name": "deviceName",
+            "type": "string",
+            "title": {
+              "en": "Device Name"
+            },
+            "example": {
+              "en": "Living Room TV"
+            }
+          },
+          {
+            "name": "itemType",
+            "type": "string",
+            "title": {
+              "en": "Item Type"
+            },
+            "example": {
+              "en": "Movie"
+            }
+          }
+        ],
+        "id": "media_played"
+      },
+      {
+        "title": {
+          "en": "Media removed"
+        },
+        "hint": {
+          "en": "Triggers when media is removed from the Jellyfin library."
+        },
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string",
+            "title": {
+              "en": "Media Title"
+            },
+            "example": {
+              "en": "Old Movie"
+            }
+          }
+        ],
+        "id": "media_removed"
+      },
+      {
+        "title": {
+          "en": "Media playback stopped"
+        },
+        "hint": {
+          "en": "Triggers when media playback stops on Jellyfin."
+        },
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string",
+            "title": {
+              "en": "Media Title"
+            },
+            "example": {
+              "en": "Fight Club"
+            }
+          },
+          {
+            "name": "userName",
+            "type": "string",
+            "title": {
+              "en": "User Name"
+            },
+            "example": {
+              "en": "Bernard"
+            }
+          },
+          {
+            "name": "deviceName",
+            "type": "string",
+            "title": {
+              "en": "Device Name"
+            },
+            "example": {
+              "en": "Living Room TV"
+            }
+          },
+          {
+            "name": "itemType",
+            "type": "string",
+            "title": {
+              "en": "Item Type"
+            },
+            "example": {
+              "en": "Movie"
+            }
+          }
+        ],
+        "id": "media_stopped"
+      }
+    ],
+    "actions": [
+      {
+        "id": "pause_playback",
+        "title": {
+          "en": "Pause Jellyfin Playback"
+        },
+        "titleFormatted": {
+          "en": "Pause Jellyfin Playback for user [[userName]] on device [[deviceName]]"
+        },
+        "hint": {
+          "en": "Pauses the currently playing media on a specific Jellyfin user/device."
+        },
+        "args": [
+          {
+            "name": "userName",
+            "type": "text",
+            "title": {
+              "en": "User Name"
+            },
+            "placeholder": {
+              "en": "Enter the Jellyfin user name"
+            }
+          },
+          {
+            "name": "deviceName",
+            "type": "text",
+            "title": {
+              "en": "Device Name"
+            },
+            "placeholder": {
+              "en": "Enter the Jellyfin device name"
+            }
+          }
+        ]
+      },
+      {
+        "id": "refresh_library",
+        "title": {
+          "en": "Refresh Jellyfin Library"
+        },
+        "titleFormatted": {
+          "en": "Refresh Jellyfin Library"
+        },
+        "hint": {
+          "en": "Triggers a scan of the Jellyfin library for new and updated media."
+        },
+        "args": []
+      },
+      {
+        "id": "resume_playback",
+        "title": {
+          "en": "Resume Jellyfin Playback"
+        },
+        "titleFormatted": {
+          "en": "Resume Jellyfin Playback"
+        },
+        "hint": {
+          "en": "Resumes (un-pauses) the currently paused media on Jellyfin."
+        },
+        "args": []
+      }
+    ]
+  },
+  "widgets": {
+    "jellyfin_widget": {
+      "name": {
+        "en": "Jellyfin Recently Added"
+      },
+      "settings": [],
+      "transparent": false,
+      "reload": false,
+      "api": {
+        "getRecentItems": {
+          "method": "GET",
+          "path": "/items"
+        }
+      },
+      "id": "jellyfin_widget"
+    }
+  }
+}

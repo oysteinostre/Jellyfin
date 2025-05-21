@@ -1,0 +1,27 @@
+{
+  "title": {
+    "en": "New media added"
+  },
+  "hint": {
+    "en": "Triggers when new media is added."
+  },
+  "args": [],
+  "tokens": [
+    {
+      "type": "string",
+      "name": "mediaTitle",
+      "title": {
+        "en": "Media Title"
+      },
+      "example": {
+        "en": "Interstellar"
+      }
+    },
+    {
+      "name": "itemType",
+      "type": "string",
+      "title": { "en": "Item Type" },
+      "example": { "en": "Movie" }
+    }
+  ]
+}
