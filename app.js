@@ -11,6 +11,7 @@ class MediaFlowTriggerApp extends Homey.App {
   mediaPausedTrigger = null;
   mediaResumedTrigger = null;
   mediaRemovedTrigger = null;
+  pluginInstalledOrUpdatedTrigger = null;
 
   // --- App State ---
   jellyfinWebhookUrl = null;
@@ -37,9 +38,15 @@ class MediaFlowTriggerApp extends Homey.App {
       this.mediaRemovedTrigger = this.homey.flow.getTriggerCard('media_removed');
       this.log('media_removed trigger initialized');
 
+      this.pluginInstalledOrUpdatedTrigger = this.homey.flow.getTriggerCard('plugin_installed_or_updated');
+      this.log('plugin_installed_or_updated trigger initialized');
+
       // Verify all triggers are properly initialized
       if (!this.mediaAddedTrigger) {
         throw new Error('media_added trigger failed to initialize');
+      }
+      if (!this.pluginInstalledOrUpdatedTrigger) {
+        throw new Error('plugin_installed_or_updated trigger failed to initialize');
       }
       
       this.log('All flow trigger cards retrieved successfully.');
@@ -54,6 +61,27 @@ class MediaFlowTriggerApp extends Homey.App {
     this.registerResumeAction();
     this.registerRefreshLibraryAction();
     this.registerRebootServerAction();
+
+    // --- Register Webhook Handler ---
+    this.homey.api.post('/jellyfin', async (req, res) => {
+      const payload = req.body;
+      this.log(`Received webhook payload: ${JSON.stringify(payload)}`);
+
+      if (payload.NotificationType === 'PluginInstalled' || payload.NotificationType === 'PluginUpdated') {
+        const tokens = {
+          PluginName: payload.PluginName,
+          PluginVersion: payload.PluginVersion,
+          PluginChangelog: payload.PluginChangelog,
+          NotificationType: payload.NotificationType,
+        };
+        await this.pluginInstalledOrUpdatedTrigger.trigger(tokens);
+        this.log('PluginInstalledOrUpdatedTrigger triggered');
+        return res.send('Webhook processed successfully');
+      }
+      // Add handling for other notification types if necessary or return an appropriate response
+      return res.send('Notification type not handled');
+    });
+    this.log('Webhook handler registered for /jellyfin endpoint.');
 
     // --- Generate Webhook URL ---
     try {

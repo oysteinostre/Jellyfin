@@ -1,0 +1,35 @@
+{
+  "title": {
+    "en": "Plugin installed or updated"
+  },
+  "hint": {
+    "en": "Triggers when a plugin is installed or updated on Jellyfin."
+  },
+  "args": [],
+  "tokens": [
+    {
+      "name": "PluginName",
+      "type": "string",
+      "title": { "en": "Plugin Name" },
+      "example": { "en": "Discogs" }
+    },
+    {
+      "name": "PluginVersion",
+      "type": "string",
+      "title": { "en": "Plugin Version" },
+      "example": { "en": "1.0.0.0" }
+    },
+    {
+      "name": "PluginChangelog",
+      "type": "string",
+      "title": { "en": "Plugin Changelog" },
+      "example": { "en": "- 10.9 (#7) @crobibero\n- Update dependency StyleCop.Analyzers to v1.2.0-beta.556 (#1) @renovate\n- Update workflows (#3) @crobibero" }
+    },
+    {
+      "name": "NotificationType",
+      "type": "string",
+      "title": { "en": "Notification Type" },
+      "example": { "en": "PluginInstalled" }
+    }
+  ]
+}

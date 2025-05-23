@@ -1,1 +1,16 @@
-{}
+{
+  "flow": {
+    "triggers": {
+      "plugin_installed_or_updated": {
+        "title": "Plugin installed or updated",
+        "hint": "Triggers when a plugin is installed or updated on Jellyfin.",
+        "tokens": {
+          "PluginName": "Plugin Name",
+          "PluginVersion": "Plugin Version",
+          "PluginChangelog": "Plugin Changelog",
+          "NotificationType": "Notification Type"
+        }
+      }
+    }
+  }
+}
