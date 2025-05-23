@@ -237,6 +237,13 @@
         ]
       },
       {
+        "id": "reboot_server",
+        "title": {
+          "en": "Reboot Jellyfin Server"
+        },
+        "args": []
+      },
+      {
         "id": "refresh_library",
         "title": {
           "en": "Refresh Jellyfin Library"
