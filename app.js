@@ -53,6 +53,7 @@ class MediaFlowTriggerApp extends Homey.App {
     this.registerPauseAction();
     this.registerResumeAction();
     this.registerRefreshLibraryAction();
+    this.registerRebootServerAction();
 
     // --- Generate Webhook URL ---
     try {
@@ -116,6 +117,39 @@ class MediaFlowTriggerApp extends Homey.App {
       } catch (error) {
         this.error('Error during pause action:', error);
         throw error; 
+      }
+    });
+  }
+
+  registerRebootServerAction() {
+    const rebootActionCard = this.homey.flow.getActionCard('reboot_server');
+    rebootActionCard.registerRunListener(async () => {
+      this.log('Reboot server action triggered.');
+
+      const serverAddress = this.getServerAddress();
+      const apiKey = this.getApiKey();
+
+      if (!serverAddress || !apiKey) {
+        this.error('Jellyfin server address or API key not set.');
+        throw new Error('Jellyfin settings missing.');
+      }
+
+      const fetch = (await import('node-fetch')).default;
+      const url = `${serverAddress}/System/Restart?api_key=${apiKey}`;
+
+      try {
+        const response = await fetch(url, { method: 'POST' });
+
+        if (!response.ok) {
+          throw new Error(`Failed to trigger server reboot: ${response.statusText} (Status: ${response.status})`);
+        }
+
+        this.log('Server reboot triggered successfully.');
+        return true;
+
+      } catch (error) {
+        this.error('Error during server reboot action:', error);
+        throw error;
       }
     });
   }
