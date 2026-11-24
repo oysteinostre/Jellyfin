@@ -11,7 +11,7 @@ class MediaFlowTriggerApp extends Homey.App {
   mediaPausedTrigger = null;
   mediaResumedTrigger = null;
   mediaRemovedTrigger = null;
-  pluginInstalledOrUpdatedTrigger = null;
+  pluginUpdatedOrInstalledTrigger = null;
 
   // --- App State ---
   jellyfinWebhookUrl = null;
@@ -38,15 +38,12 @@ class MediaFlowTriggerApp extends Homey.App {
       this.mediaRemovedTrigger = this.homey.flow.getTriggerCard('media_removed');
       this.log('media_removed trigger initialized');
 
-      this.pluginInstalledOrUpdatedTrigger = this.homey.flow.getTriggerCard('plugin_installed_or_updated');
-      this.log('plugin_installed_or_updated trigger initialized');
+      this.pluginUpdatedOrInstalledTrigger = this.homey.flow.getTriggerCard('plugin_updated_or_installed');
+      this.log('plugin_updated_or_installed trigger initialized');
 
       // Verify all triggers are properly initialized
       if (!this.mediaAddedTrigger) {
         throw new Error('media_added trigger failed to initialize');
-      }
-      if (!this.pluginInstalledOrUpdatedTrigger) {
-        throw new Error('plugin_installed_or_updated trigger failed to initialize');
       }
       
       this.log('All flow trigger cards retrieved successfully.');
@@ -56,32 +53,54 @@ class MediaFlowTriggerApp extends Homey.App {
       throw error;
     }
 
+    // --- Register autocomplete for start_jellyfin_server_task ---
+    const startJellyfinTaskActionCard = this.homey.flow.getActionCard('start_jellyfin_server_task');
+    startJellyfinTaskActionCard.getArgument('jellyfin_task')
+      .registerAutocompleteListener(async (query, args) => {
+        try {
+          const apiClient = await this.getJellyfinApiClient(args.device);
+          const tasks = await apiClient.getScheduledTasks();
+
+          let choices = tasks.map(task => ({
+            name: task.Name, // Only show the task name in the dropdown
+            id: task.Id
+          }));
+
+          if (query) {
+            choices = choices.filter(choice =>
+              choice.name.toLowerCase().includes(query.toLowerCase())
+            );
+          }
+
+          return choices;
+        } catch (error) {
+          this.homey.error('Failed to fetch Jellyfin tasks for autocomplete:', error);
+          return [];
+        }
+      });
+
+    // --- Register run listener for start_jellyfin_server_task ---
+    startJellyfinTaskActionCard.registerRunListener(async (args, state) => {
+      const taskIdToRun = args.jellyfin_task;
+      if (!taskIdToRun) {
+        throw new Error('No Jellyfin task selected or task ID is missing.');
+      }
+      try {
+        const apiClient = await this.getJellyfinApiClient(args.device);
+        await apiClient.startScheduledTask(taskIdToRun);
+        this.homey.log(`Jellyfin task '${taskIdToRun}' started successfully.`);
+        return true;
+      } catch (error) {
+        this.homey.error(`Failed to start Jellyfin task '${taskIdToRun}':`, error);
+        throw new Error(`Failed to start Jellyfin task: ${error.message}`);
+      }
+    });
+
     // --- Register Flow Action Handlers ---
     this.registerPauseAction();
     this.registerResumeAction();
     this.registerRefreshLibraryAction();
     this.registerRebootServerAction();
-
-    // --- Register Webhook Handler ---
-    this.homey.api.post('/jellyfin', async (req, res) => {
-      const payload = req.body;
-      this.log(`Received webhook payload: ${JSON.stringify(payload)}`);
-
-      if (payload.NotificationType === 'PluginInstalled' || payload.NotificationType === 'PluginUpdated') {
-        const tokens = {
-          PluginName: payload.PluginName,
-          PluginVersion: payload.PluginVersion,
-          PluginChangelog: payload.PluginChangelog,
-          NotificationType: payload.NotificationType,
-        };
-        await this.pluginInstalledOrUpdatedTrigger.trigger(tokens);
-        this.log('PluginInstalledOrUpdatedTrigger triggered');
-        return res.send('Webhook processed successfully');
-      }
-      // Add handling for other notification types if necessary or return an appropriate response
-      return res.send('Notification type not handled');
-    });
-    this.log('Webhook handler registered for /jellyfin endpoint.');
 
     // --- Generate Webhook URL ---
     try {
@@ -251,39 +270,6 @@ class MediaFlowTriggerApp extends Homey.App {
     });
   }
 
-  registerRebootServerAction() {
-    const rebootActionCard = this.homey.flow.getActionCard('reboot_server');
-    rebootActionCard.registerRunListener(async () => {
-      this.log('Reboot server action triggered.');
-
-      const serverAddress = this.getServerAddress();
-      const apiKey = this.getApiKey();
-
-      if (!serverAddress || !apiKey) {
-        this.error('Jellyfin server address or API key not set.');
-        throw new Error('Jellyfin settings missing.');
-      }
-
-      const fetch = (await import('node-fetch')).default;
-      const url = `${serverAddress}/System/Restart?api_key=${apiKey}`;
-
-      try {
-        const response = await fetch(url, { method: 'POST' });
-
-        if (!response.ok) {
-          throw new Error(`Failed to reboot server: ${response.statusText} (Status: ${response.status})`);
-        }
-
-        this.log('Server reboot command sent successfully.');
-        return true;
-
-      } catch (error) {
-        this.error('Error during server reboot action:', error);
-        throw error;
-      }
-    });
-  }
-
   // --- Webhook URL Getter ---
   async getAppWebhookUrl() {
     this.log('[getAppWebhookUrl] Method called.');
@@ -307,6 +293,17 @@ class MediaFlowTriggerApp extends Homey.App {
 
   getApiKey() {
     return this.homey.settings.get('apiKey') || null;
+  }
+
+  async getJellyfinApiClient(device) {
+    // For now, use the global settings. You can expand this to support per-device config.
+    const { JellyfinApiClient } = require('./api');
+    const serverAddress = this.getServerAddress();
+    const apiKey = this.getApiKey();
+    if (!serverAddress || !apiKey) {
+      throw new Error('Jellyfin server address or API key not set.');
+    }
+    return new JellyfinApiClient(serverAddress, apiKey);
   }
 
 }

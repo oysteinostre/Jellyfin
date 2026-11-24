@@ -58,6 +58,10 @@ module.exports = {
       case 'ItemDeleted':
         eventType = 'media_removed';
         break;
+      case 'PluginInstalled':
+      case 'PluginUpdated':
+        eventType = 'plugin_updated_or_installed';
+        break;
       default:
         app.log(`[API postJellyfinWebhook] Unhandled NotificationType: ${notificationType}`);
         return { status: 'ignored', notificationType };
@@ -110,6 +114,17 @@ module.exports = {
           await app.mediaRemovedTrigger.trigger({ mediaTitle: formattedTitle, itemType });
           app.log(`Triggered 'media_removed' successfully.`);
           break;
+        case 'plugin_updated_or_installed':
+          if (app.pluginUpdatedOrInstalledTrigger) {
+            await app.pluginUpdatedOrInstalledTrigger.trigger({
+              pluginName: payload.PluginName,
+              pluginVersion: payload.PluginVersion
+            });
+            app.log(`Triggered 'plugin_updated_or_installed' successfully.`);
+          } else {
+            app.log('pluginUpdatedOrInstalledTrigger is not initialized.');
+          }
+          break;
         default:
           app.log(`[API postJellyfinWebhook] No trigger for eventType: ${eventType}`);
       }
@@ -121,5 +136,43 @@ module.exports = {
   },
 
   getRecentItems: widgetApi.getRecentItems,
+
+  JellyfinApiClient: class {
+    constructor(baseUrl, apiKey) {
+      this.baseUrl = baseUrl;
+      this.apiKey = apiKey;
+      this.headers = {
+        'X-Emby-Token': this.apiKey,
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      };
+    }
+
+    async getScheduledTasks() {
+      const fetch = (await import('node-fetch')).default;
+      const response = await fetch(`${this.baseUrl}/ScheduledTasks`, {
+        method: 'GET',
+        headers: this.headers
+      });
+      if (!response.ok) throw new Error(`Failed to fetch tasks: ${response.statusText}`);
+      return response.json();
+    }
+
+    async startScheduledTask(taskId) {
+      const fetch = (await import('node-fetch')).default;
+      // Ensure taskId is a string (not an object)
+      const id = typeof taskId === 'object' && taskId.id ? taskId.id : taskId;
+      const response = await fetch(`${this.baseUrl}/ScheduledTasks/Running/${id}`, {
+        method: 'POST',
+        headers: this.headers
+      });
+      if (!response.ok) throw new Error(`Failed to start task ${id}: ${response.statusText}`);
+      return true;
+    }
+  }
+
+  // No need to expose JellyfinApiClient as an API endpoint in app.json, since it's only used internally.
+  // If you have an "api" section in app.json, do NOT add JellyfinApiClient there.
+  // This warning can be ignored unless you are trying to expose a REST endpoint for JellyfinApiClient.
 
 };

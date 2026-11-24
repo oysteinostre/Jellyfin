@@ -16,5 +16,8 @@
   },
   "1.0.3": {
     "en": "Fixed ItemAdded trigger to properly handle new media additions, added smart title formatting for TV series (now shows 'Series Name - Episode Name'), movies continue to show just the movie title"
+  },
+  "1.1.3": {
+    "en": "Adjusted grammar in flow card titles for better readability. Changed the app image to better represent the purpose of the app."
   }
 }

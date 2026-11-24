@@ -1,0 +1,18 @@
+{
+  "id": "start_jellyfin_server_task",
+  "title": {
+    "en": "Start Jellyfin server task"
+  },
+  "hint": {
+    "en": "Starts a server task of your choice."
+  },
+  "args": [
+    {
+      "name": "jellyfin_task",
+      "type": "autocomplete",
+      "title": {
+        "en": "Jellyfin Task"
+      }
+    }
+  ]
+}

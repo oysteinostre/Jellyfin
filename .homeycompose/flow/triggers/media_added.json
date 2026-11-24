@@ -1,9 +1,9 @@
 {
   "title": {
-    "en": "New media added"
+    "en": "New media has been added"
   },
   "hint": {
-    "en": "Triggers when new media is added."
+    "en": "Triggers when new media is added to the library."
   },
   "args": [],
   "tokens": [
@@ -20,8 +20,12 @@
     {
       "name": "itemType",
       "type": "string",
-      "title": { "en": "Item Type" },
-      "example": { "en": "Movie" }
+      "title": {
+        "en": "Item Type"
+      },
+      "example": {
+        "en": "Movie"
+      }
     }
   ]
 }

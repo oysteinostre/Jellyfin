@@ -1,34 +1,34 @@
 {
-    "id": "pause_playback",
-    "title": {
-      "en": "Pause Jellyfin Playback"
-    },
-    "titleFormatted": {
-      "en": "Pause Jellyfin Playback for user [[userName]] on device [[deviceName]]"
-    },
-    "hint": {
-      "en": "Pauses the currently playing media on a specific Jellyfin user/device."
-    },
-    "args": [
-      {
-        "name": "userName",
-        "type": "text",
-        "title": {
-          "en": "User Name"
-        },
-        "placeholder": {
-           "en": "Enter the Jellyfin user name"
-        }
+  "id": "pause_playback",
+  "title": {
+    "en": "Pause Jellyfin playback"
+  },
+  "titleFormatted": {
+    "en": "Pause Jellyfin playback for user [[userName]] on device [[deviceName]]"
+  },
+  "hint": {
+    "en": "Pauses the currently playing media on a specific Jellyfin user/device."
+  },
+  "args": [
+    {
+      "name": "userName",
+      "type": "text",
+      "title": {
+        "en": "User Name"
       },
-      {
-        "name": "deviceName",
-        "type": "text",
-        "title": {
-          "en": "Device Name"
-        },
-         "placeholder": {
-           "en": "Enter the Jellyfin device name"
-        }
+      "placeholder": {
+        "en": "Enter the Jellyfin user name"
       }
-    ]
-  }
+    },
+    {
+      "name": "deviceName",
+      "type": "text",
+      "title": {
+        "en": "Device Name"
+      },
+      "placeholder": {
+        "en": "Enter the Jellyfin device name"
+      }
+    }
+  ]
+}

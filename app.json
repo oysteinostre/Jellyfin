@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.jellyfin.server",
-  "version": "1.0.3",
+  "version": "1.1.3",
   "compatibility": ">=12.1.0",
   "sdk": 3,
   "brandColor": "#007ca6",
@@ -18,8 +18,7 @@
   },
   "category": "video",
   "author": {
-    "name": "Øystein Østre",
-    "email": "oystein.ostre@gmail.com"
+    "name": "Øystein Østre"
   },
   "api": {
     "getWebhookUrl": {
@@ -44,10 +43,10 @@
     "triggers": [
       {
         "title": {
-          "en": "New media added"
+          "en": "New media has been added"
         },
         "hint": {
-          "en": "Triggers when new media is added."
+          "en": "Triggers when new media is added to the library."
         },
         "args": [],
         "tokens": [
@@ -76,7 +75,7 @@
       },
       {
         "title": {
-          "en": "Media playback started"
+          "en": "A player started streaming"
         },
         "hint": {
           "en": "Triggers when media playback begins on Jellyfin."
@@ -128,7 +127,7 @@
       },
       {
         "title": {
-          "en": "Media removed"
+          "en": "Media has been removed"
         },
         "hint": {
           "en": "Triggers when media is removed from the Jellyfin library."
@@ -150,7 +149,7 @@
       },
       {
         "title": {
-          "en": "Media playback stopped"
+          "en": "A player stopped streaming"
         },
         "hint": {
           "en": "Triggers when media playback stops on Jellyfin."
@@ -202,65 +201,45 @@
       },
       {
         "title": {
-          "en": "Plugin installed or updated"
+          "en": "A plugin is updated or installed"
         },
         "hint": {
-          "en": "Triggers when a plugin is installed or updated on Jellyfin."
+          "en": "Triggers when a plugin is updated or installed on Jellyfin."
         },
         "args": [],
         "tokens": [
           {
-            "name": "PluginName",
+            "name": "pluginName",
             "type": "string",
             "title": {
               "en": "Plugin Name"
             },
             "example": {
-              "en": "Discogs"
+              "en": "Subtitles Downloader"
             }
           },
           {
-            "name": "PluginVersion",
+            "name": "pluginVersion",
             "type": "string",
             "title": {
               "en": "Plugin Version"
             },
             "example": {
-              "en": "1.0.0.0"
-            }
-          },
-          {
-            "name": "PluginChangelog",
-            "type": "string",
-            "title": {
-              "en": "Plugin Changelog"
-            },
-            "example": {
-              "en": "- 10.9 (#7) @crobibero\n- Update dependency StyleCop.Analyzers to v1.2.0-beta.556 (#1) @renovate\n- Update workflows (#3) @crobibero"
-            }
-          },
-          {
-            "name": "NotificationType",
-            "type": "string",
-            "title": {
-              "en": "Notification Type"
-            },
-            "example": {
-              "en": "PluginInstalled"
+              "en": "1.2.3"
             }
           }
         ],
-        "id": "plugin_installed_or_updated"
+        "id": "plugin_updated_or_installed"
       }
     ],
     "actions": [
       {
         "id": "pause_playback",
         "title": {
-          "en": "Pause Jellyfin Playback"
+          "en": "Pause Jellyfin playback"
         },
         "titleFormatted": {
-          "en": "Pause Jellyfin Playback for user [[userName]] on device [[deviceName]]"
+          "en": "Pause Jellyfin playback for user [[userName]] on device [[deviceName]]"
         },
         "hint": {
           "en": "Pauses the currently playing media on a specific Jellyfin user/device."
@@ -291,17 +270,17 @@
       {
         "id": "reboot_server",
         "title": {
-          "en": "Reboot Jellyfin Server"
+          "en": "Reboot Jellyfin server"
         },
         "args": []
       },
       {
         "id": "refresh_library",
         "title": {
-          "en": "Refresh Jellyfin Library"
+          "en": "Refresh Jellyfin library"
         },
         "titleFormatted": {
-          "en": "Refresh Jellyfin Library"
+          "en": "Refresh Jellyfin library"
         },
         "hint": {
           "en": "Triggers a scan of the Jellyfin library for new and updated media."
@@ -311,15 +290,33 @@
       {
         "id": "resume_playback",
         "title": {
-          "en": "Resume Jellyfin Playback"
+          "en": "Resume Jellyfin playback"
         },
         "titleFormatted": {
-          "en": "Resume Jellyfin Playback"
+          "en": "Resume Jellyfin playback"
         },
         "hint": {
           "en": "Resumes (un-pauses) the currently paused media on Jellyfin."
         },
         "args": []
+      },
+      {
+        "id": "start_jellyfin_server_task",
+        "title": {
+          "en": "Start Jellyfin server task"
+        },
+        "hint": {
+          "en": "Starts a server task of your choice."
+        },
+        "args": [
+          {
+            "name": "jellyfin_task",
+            "type": "autocomplete",
+            "title": {
+              "en": "Jellyfin Task"
+            }
+          }
+        ]
       }
     ]
   },
