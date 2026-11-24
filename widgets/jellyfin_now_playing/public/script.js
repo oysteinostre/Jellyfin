@@ -27,9 +27,17 @@ function onHomeyReady(Homey) {
   let sessions = [];
   let receivedAt = Date.now();
 
+  // Tell Homey how tall the content is, including any padding on <body>,
+  // so the bottom of the last card is never cut off.
   function resize() {
-    if (typeof Homey.setHeight === 'function') Homey.setHeight(Math.max(80, container.scrollHeight));
+    if (typeof Homey.setHeight !== 'function') return;
+    const style = window.getComputedStyle(document.body);
+    const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    Homey.setHeight(Math.max(80, Math.ceil(container.getBoundingClientRect().height + padding)));
   }
+
+  // Text can rewrap after fonts load or the widget changes width, so re-measure when the content resizes.
+  if (typeof ResizeObserver === 'function') new ResizeObserver(resize).observe(container);
 
   function showEmpty(text, isError = false) {
     sessions = [];

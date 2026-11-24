@@ -28,5 +28,8 @@
   },
   "1.2.1": {
     "en": "Redesigned \"Jellyfin Now Playing\" widget: blurred poster backdrop, animated now-playing indicator, smooth progress bar and time left."
+  },
+  "1.2.2": {
+    "en": "Now Playing widget: the bottom of the card is no longer cut off, and it now fills the full widget width."
   }
 }
