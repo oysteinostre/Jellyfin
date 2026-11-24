@@ -19,5 +19,8 @@
   },
   "1.1.3": {
     "en": "Adjusted grammar in flow card titles for better readability. Changed the app image to better represent the purpose of the app."
+  },
+  "1.1.4": {
+    "en": "New card to resume playback for one user on one device. Optional secret token to protect the webhook (turn it on in the app settings). The API key is no longer sent in URLs. Flow cards now report an error when Jellyfin rejects a command."
   }
 }

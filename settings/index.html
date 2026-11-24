@@ -26,6 +26,15 @@
             <span id="copy-feedback" class="copy-feedback"></span>
         </div>
         <p>Ensure relevant events (playback, library changes) are enabled in the Jellyfin Server Notification settings.</p>
+
+        <div class="form-group secret-group">
+            <label class="checkbox-label">
+                <input type="checkbox" id="webhook-secret-toggle">
+                Protect the webhook with a secret token (recommended)
+            </label>
+            <small>When this is on, Homey only accepts webhook calls whose URL contains the secret token. After turning it on or off, copy the URL above again and paste it into the Jellyfin Webhook plugin, or Jellyfin's events will stop reaching Homey.</small>
+            <span id="secret-feedback" class="save-feedback"></span>
+        </div>
     </div>
 
     <div class="settings-section">
