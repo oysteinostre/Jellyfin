@@ -22,5 +22,8 @@
   },
   "1.1.4": {
     "en": "New card to resume playback for one user on one device. Optional secret token to protect the webhook (turn it on in the app settings). The API key is no longer sent in URLs. Flow cards now report an error when Jellyfin rejects a command."
+  },
+  "1.2.0": {
+    "en": "New triggers for when a player pauses or resumes (turn on Playback Progress in the Jellyfin Webhook plugin). \"New media has been added\" now has a Poster image token. New \"Jellyfin Now Playing\" widget. Clearer step-by-step webhook setup in the app settings."
   }
 }

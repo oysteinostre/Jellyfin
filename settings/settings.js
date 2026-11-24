@@ -89,9 +89,15 @@ function onHomeyReady(Homey) {
         navigator.clipboard.writeText(webhookUrl)
           .then(() => {
             console.log('Webhook URL copied successfully.');
-            if (copyFeedbackElement) { }
+            if (copyFeedbackElement) {
+              copyFeedbackElement.textContent = 'Copied!';
+              setTimeout(() => { copyFeedbackElement.textContent = ''; }, 3000);
+            }
           })
-          .catch(copyErr => { });
+          .catch(copyErr => {
+            console.error('Copy failed:', copyErr);
+            if (copyFeedbackElement) copyFeedbackElement.textContent = 'Copy failed, select the URL and copy it manually.';
+          });
     });
   } else { }
 

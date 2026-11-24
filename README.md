@@ -9,26 +9,41 @@ Connect your Jellyfin Media Server to your Athom Homey Pro. Trigger Homey flows 
 
 ### Webhook Triggers (Jellyfin → Homey)
 
-Listens for webhook events sent by the [Jellyfin Server Webhooks plugin](https://jellyfin.org/docs/general/server/plugins/).
+Listens for events sent by the Jellyfin Webhook plugin.
 
-* **Media playback started:** Tokens: Media Title, User Name, Device Name
-* **Media playback stopped:** Tokens: Media Title, User Name, Device Name
-* **Media playback paused:** Tokens: Media Title, User Name, Device Name // not supported at this time from the webhook plugin
-* **Media playback resumed:** Tokens: Media Title, User Name, Device Name // not supported at this time from the webhook plugin
-* **New media added:** Token: Media Title
-* **Media removed:** Token: Media Title
+* **A player started / stopped streaming:** Media Title, User Name, Device Name, Item Type
+* **A player paused / resumed streaming:** Media Title, User Name, Device Name, Item Type (needs "Playback Progress" in the Webhook plugin)
+* **New media has been added:** Media Title, Item Type, Poster (image)
+* **Media has been removed:** Media Title, Item Type
+* **A plugin is updated or installed:** Plugin Name, Plugin Version
 
 ### Flow Actions (Homey → Jellyfin)
 
-Send commands to your Jellyfin server using the Jellyfin API. Requires API Key configuration (see Setup).
+Need the server address and API key in the app settings.
 
-* **Pause Jellyfin Playback:** Pauses the currently playing media on the first active, controllable session found.
-* **Resume Jellyfin Playback:** Resumes playback on the first paused, controllable session found.
-* **Refresh Library (optional):** Trigger a library refresh from Homey.
+* **Pause Jellyfin playback** for a user on a device
+* **Resume Jellyfin playback** (all players), or **for a user** on a device
+* **Refresh Jellyfin library**
+* **Reboot Jellyfin server**
+* **Start Jellyfin server task** (picked from a list)
 
-### Dashboard Widget
+### Dashboard Widgets
 
-* **Recently Added Widget:** Dashboard widget showing recently added Jellyfin media titles with cover images.
+* **Jellyfin Now Playing:** what is playing right now, with poster, user, device and progress.
+* **Jellyfin Recently Added:** the latest movies with their posters.
+
+### Setup
+
+See `README.txt` (shown in the Homey App Store) or the app's settings page for step-by-step instructions.
+
+### Development
+
+```
+npm install
+npm test                                  # unit tests (node:test)
+npx homey app validate --level publish
+npx homey app run                         # run on your own Homey
+```
 
 ---
 

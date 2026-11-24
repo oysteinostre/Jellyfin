@@ -1,0 +1,99 @@
+html, body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--homey-background-color);
+    color: var(--homey-text-color, #222);
+    font-family: var(--homey-font-family, sans-serif);
+}
+
+#sessions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--homey-su-2, 8px);
+    padding: var(--homey-su-3, 12px);
+    box-sizing: border-box;
+}
+
+.session {
+    display: flex;
+    gap: var(--homey-su-3, 12px);
+    align-items: center;
+    min-height: 96px;
+}
+
+.poster {
+    flex: 0 0 auto;
+    width: 64px;
+    height: 96px;
+    border-radius: 4px;
+    object-fit: cover;
+    background-color: var(--homey-color-mono-100, #eee);
+}
+
+.info {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.title {
+    font-weight: var(--homey-font-weight-bold, 600);
+    font-size: var(--homey-font-size-default, 15px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.meta {
+    font-size: var(--homey-font-size-small, 13px);
+    color: var(--homey-text-color-light, #888);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.progress {
+    margin-top: 8px;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--homey-color-mono-100, #e5e5e5);
+    overflow: hidden;
+}
+
+.progress-bar {
+    height: 100%;
+    background-color: #00a4dc;
+}
+
+.times {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--homey-text-color-light, #888);
+    margin-top: 4px;
+}
+
+.paused-badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    margin-left: 6px;
+    background-color: var(--homey-color-mono-100, #e5e5e5);
+    color: var(--homey-text-color, #222);
+    vertical-align: middle;
+}
+
+.placeholder-text {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 96px;
+    font-size: 14px;
+    color: var(--homey-text-color-light, #999);
+    text-align: center;
+}
+
+.error-text {
+    color: var(--homey-text-color-danger, red);
+}

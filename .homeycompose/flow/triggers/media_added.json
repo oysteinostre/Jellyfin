@@ -3,7 +3,7 @@
     "en": "New media has been added"
   },
   "hint": {
-    "en": "Triggers when new media is added to the library."
+    "en": "Triggers when new media is added to the library. The Poster token needs the API key and server address in the app settings."
   },
   "args": [],
   "tokens": [
@@ -25,6 +25,13 @@
       },
       "example": {
         "en": "Movie"
+      }
+    },
+    {
+      "name": "poster",
+      "type": "image",
+      "title": {
+        "en": "Poster"
       }
     }
   ]

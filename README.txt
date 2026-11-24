@@ -1,15 +1,18 @@
-This app lets you connect Homey to your Jellyfin Media Server in two ways.
+Connect Homey to your Jellyfin Media Server.
 
-You can set it up with a webhook and it will receive data when something happens in Jellyfin, like when someone starts playing media.
+Jellyfin can tell Homey when something happens, like when someone starts, pauses or stops playing media, or when a new movie or episode is added (with its poster). Homey can also control Jellyfin: pause or resume playback, refresh the library, run a server task or reboot the server. Two dashboard widgets show what is playing now and what was added recently.
 
-You can also set it up with an API key. If you do, it can push data to Jellyfin, like for example tell Jellyfin to pause the currenly playing movie or refresh the library.
+Webhook setup (Jellyfin -> Homey)
+1. In Jellyfin, open Dashboard > Plugins > Catalog, install Webhook and restart Jellyfin.
+2. In Homey, open Apps > Jellyfin > Configure and copy the webhook URL.
+3. In Jellyfin, open Dashboard > Plugins > Webhook and click Add Generic Destination. Paste the URL into Webhook Url.
+4. Tick the notification types you want: Item Added, Item Deleted, Playback Start, Playback Stop, Playback Progress (needed for the pause/resume triggers), Plugin Installed and Plugin Updated.
+5. Tick Send All Properties (ignores template).
+6. Under Headers, click Add Request Header. Key: Content-Type. Value: application/json.
+7. Save.
 
-Setup for webhook
-- Homey -> settings > apps > Jellyfin > configure/settings > copy the webhook
-- Jellyfin -> Webhook plugin > add generic destination and paste the webhook URL, choose the notification types you want and add request header with Key: Content-Type and Value: application/json
+API setup (Homey -> Jellyfin)
+1. In Jellyfin, open Dashboard > API Keys, click + and copy the new key.
+2. In Homey, open Apps > Jellyfin > Configure. Enter your Jellyfin address (for example http://192.168.1.100:8096) and the key, then save.
 
-Setup for API
-- Jellyfin server dashboard -> API Keys > add a key > copy the key
-- Homey -> settings > apps > Jellyfin > configure/settings > add the API key and the address to your Jellyfin server
-
-Voila! Then set up some flows!
+Then set up some Flows!

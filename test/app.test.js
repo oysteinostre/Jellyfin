@@ -37,6 +37,23 @@ function makeHomey(settings = {}) {
     flow: { getTriggerCard: card, getActionCard: card },
     settings: { get: (k) => store[k], set: (k, v) => { store[k] = v; } },
     cloud: { getHomeyId: async () => 'abc123' },
+    images: {
+      created: [],
+      async createImage() {
+        const img = {
+          streamFn: null,
+          updated: false,
+          unregistered: false,
+          setStream(fn) { this.streamFn = fn; },
+          async update() { this.updated = true; },
+          async unregister() { this.unregistered = true; },
+        };
+        this.created.push(img);
+        return img;
+      },
+    },
+    timeouts: [],
+    setTimeout(fn, ms) { this.timeouts.push({ fn, ms }); return this.timeouts.length; },
     log() {},
     error() {},
   };
@@ -48,11 +65,15 @@ function makeFetch(routes) {
     calls.push({ url, method: opts.method || 'GET', headers: opts.headers || {} });
     const key = `${opts.method || 'GET'} ${new URL(url).pathname}`;
     const r = routes[key] || { status: 404 };
+    const { Readable } = require('stream');
     return {
       ok: r.status >= 200 && r.status < 300,
       status: r.status,
       statusText: r.statusText || '',
       json: async () => r.body,
+      body: Readable.from([Buffer.from(r.bytes || '')]),
+      arrayBuffer: async () => Buffer.from(r.bytes || ''),
+      headers: { get: (h) => (h.toLowerCase() === 'content-type' ? (r.contentType || null) : null) },
     };
   };
   return { fetchImpl, calls };
@@ -168,4 +189,133 @@ test('webhook with a secret rejects calls without the right token', async () => 
   const ok = await api.postJellyfinWebhook({ homey, query: { token: 's3cret' }, body });
   assert.equal(ok.status, 'success');
   assert.equal(homey.cards.media_added.triggered.length, 1);
+});
+
+
+// --- 1.2.0: pause/resume triggers ---
+
+async function hook(body) {
+  return api.postJellyfinWebhook({ homey, query: {}, body });
+}
+
+const base = { NotificationUsername: 'anna', DeviceName: 'TV', DeviceId: 'dev1', ItemId: 'i1', Name: 'Film', ItemType: 'Movie' };
+
+test('progress events fire paused and resumed only when IsPaused changes', async () => {
+  await start();
+  await hook({ ...base, NotificationType: 'PlaybackStart' });
+  await hook({ ...base, NotificationType: 'PlaybackProgress', IsPaused: false });
+  await hook({ ...base, NotificationType: 'PlaybackProgress', IsPaused: false });
+  assert.equal(homey.cards.media_paused.triggered.length, 0);
+
+  const r1 = await hook({ ...base, NotificationType: 'PlaybackProgress', IsPaused: true });
+  assert.equal(r1.triggered, 'media_paused');
+  await hook({ ...base, NotificationType: 'PlaybackProgress', IsPaused: true });
+  assert.equal(homey.cards.media_paused.triggered.length, 1);
+  assert.deepEqual(homey.cards.media_paused.triggered[0], { mediaTitle: 'Film', userName: 'anna', deviceName: 'TV', itemType: 'Movie' });
+
+  const r2 = await hook({ ...base, NotificationType: 'PlaybackProgress', IsPaused: false });
+  assert.equal(r2.triggered, 'media_resumed');
+  assert.equal(homey.cards.media_resumed.triggered.length, 1);
+});
+
+test('pause state is tracked per player and reset by stop or a new item', async () => {
+  await start();
+  await hook({ ...base, NotificationType: 'PlaybackStart' });
+  await hook({ ...base, DeviceId: 'dev2', DeviceName: 'Phone', NotificationType: 'PlaybackProgress', IsPaused: true });
+  assert.equal(homey.cards.media_paused.triggered.length, 0, 'first event from another player only records state');
+
+  await hook({ ...base, NotificationType: 'PlaybackStop' });
+  await hook({ ...base, NotificationType: 'PlaybackProgress', IsPaused: true });
+  assert.equal(homey.cards.media_paused.triggered.length, 0, 'after stop, the next progress event only records state');
+
+  await hook({ ...base, ItemId: 'i2', NotificationType: 'PlaybackProgress', IsPaused: false });
+  assert.equal(homey.cards.media_resumed.triggered.length, 0, 'different item does not count as resume');
+});
+
+// --- 1.2.0: poster token ---
+
+function readStream(img) {
+  const { PassThrough } = require('stream');
+  const out = new PassThrough();
+  const chunks = [];
+  out.on('data', c => chunks.push(c));
+  return new Promise((resolve, reject) => {
+    out.on('end', () => resolve(Buffer.concat(chunks)));
+    out.on('error', reject);
+    Promise.resolve(img.streamFn(out)).catch(reject);
+  });
+}
+
+test('new media trigger includes a poster image fetched from Jellyfin', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Items/i1/Images/Primary': { status: 200, bytes: 'JPEGDATA', contentType: 'image/jpeg' },
+  });
+  await hook({ ...base, NotificationType: 'ItemAdded' });
+  const t = homey.cards.media_added.triggered[0];
+  assert.equal(t.mediaTitle, 'Film');
+  assert.equal(t.itemType, 'Movie');
+  assert.ok(t.poster && t.poster.updated);
+  assert.equal(calls.length, 0, 'poster is only downloaded when a Flow uses it');
+  const bytes = await readStream(t.poster);
+  assert.equal(bytes.toString(), 'JPEGDATA');
+  assert.equal(calls[0].headers.Authorization, 'MediaBrowser Token="KEY"');
+  assert.equal(homey.timeouts[0].ms, 60 * 60 * 1000);
+  await homey.timeouts[0].fn();
+  assert.ok(t.poster.unregistered);
+});
+
+test('episodes use the series poster', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Items/series9/Images/Primary': { status: 200, bytes: 'SERIES' },
+  });
+  await hook({ ...base, NotificationType: 'ItemAdded', ItemType: 'Episode', SeriesName: 'Show', SeriesId: 'series9' });
+  assert.equal(homey.cards.media_added.triggered[0].mediaTitle, 'Show - Film');
+  const bytes = await readStream(homey.cards.media_added.triggered[0].poster);
+  assert.equal(bytes.toString(), 'SERIES');
+  assert.match(calls[0].url, /\/Items\/series9\/Images\/Primary/);
+});
+
+test('poster falls back to the app artwork when Jellyfin has none or no API key is set', async () => {
+  const fs = require('fs');
+  const path = require('path');
+  const artwork = fs.readFileSync(path.join(__dirname, '..', 'assets', 'images', 'xlarge.jpg'));
+
+  await start(undefined, { 'GET /Items/i1/Images/Primary': { status: 404 } });
+  await hook({ ...base, NotificationType: 'ItemAdded' });
+  assert.deepEqual(await readStream(homey.cards.media_added.triggered[0].poster), artwork);
+
+  await start({});
+  await hook({ ...base, NotificationType: 'ItemAdded' });
+  assert.deepEqual(await readStream(homey.cards.media_added.triggered[0].poster), artwork);
+});
+
+// --- 1.2.0: now playing widget ---
+
+const nowPlayingApi = require('../widgets/jellyfin_now_playing/api');
+
+test('now playing widget lists active sessions with progress and poster', async () => {
+  nowPlayingApi._posterCache.clear();
+  await start(undefined, {
+    'GET /Sessions': {
+      status: 200,
+      body: [
+        { UserName: 'anna', DeviceName: 'TV', PlayState: { PositionTicks: 600000000, IsPaused: true },
+          NowPlayingItem: { Id: 'e1', Name: 'Pilot', Type: 'Episode', SeriesName: 'Show', SeriesId: 's1', RunTimeTicks: 1800000000 } },
+        { UserName: 'bob', DeviceName: 'Web', PlayState: {} },
+      ],
+    },
+    'GET /Items/s1/Images/Primary': { status: 200, bytes: 'IMG', contentType: 'image/png' },
+  });
+  const res = await nowPlayingApi.getNowPlaying({ homey });
+  assert.equal(res.configured, true);
+  assert.deepEqual(res.sessions, [{
+    title: 'Show - Pilot', itemType: 'Episode', userName: 'anna', deviceName: 'TV',
+    paused: true, positionSeconds: 60, durationSeconds: 180,
+    imageUrl: `data:image/png;base64,${Buffer.from('IMG').toString('base64')}`,
+  }]);
+});
+
+test('now playing widget reports when the app is not configured', async () => {
+  await start({});
+  assert.deepEqual(await nowPlayingApi.getNowPlaying({ homey }), { configured: false, sessions: [] });
 });

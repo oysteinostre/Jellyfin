@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.jellyfin.server",
-  "version": "1.1.4",
+  "version": "1.2.0",
   "compatibility": ">=12.1.0",
   "sdk": 3,
   "brandColor": "#007ca6",
@@ -46,7 +46,7 @@
           "en": "New media has been added"
         },
         "hint": {
-          "en": "Triggers when new media is added to the library."
+          "en": "Triggers when new media is added to the library. The Poster token needs the API key and server address in the app settings."
         },
         "args": [],
         "tokens": [
@@ -69,9 +69,68 @@
             "example": {
               "en": "Movie"
             }
+          },
+          {
+            "name": "poster",
+            "type": "image",
+            "title": {
+              "en": "Poster"
+            }
           }
         ],
         "id": "media_added"
+      },
+      {
+        "title": {
+          "en": "A player paused streaming"
+        },
+        "hint": {
+          "en": "Triggers when playback is paused on a Jellyfin player. Needs \"Playback Progress\" turned on in the Jellyfin Webhook plugin."
+        },
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string",
+            "title": {
+              "en": "Media Title"
+            },
+            "example": {
+              "en": "Fight Club"
+            }
+          },
+          {
+            "name": "userName",
+            "type": "string",
+            "title": {
+              "en": "User Name"
+            },
+            "example": {
+              "en": "Bernard"
+            }
+          },
+          {
+            "name": "deviceName",
+            "type": "string",
+            "title": {
+              "en": "Device Name"
+            },
+            "example": {
+              "en": "Living Room TV"
+            }
+          },
+          {
+            "name": "itemType",
+            "type": "string",
+            "title": {
+              "en": "Item Type"
+            },
+            "example": {
+              "en": "Movie"
+            }
+          }
+        ],
+        "id": "media_paused"
       },
       {
         "title": {
@@ -146,6 +205,58 @@
           }
         ],
         "id": "media_removed"
+      },
+      {
+        "title": {
+          "en": "A player resumed streaming"
+        },
+        "hint": {
+          "en": "Triggers when paused playback continues on a Jellyfin player. Needs \"Playback Progress\" turned on in the Jellyfin Webhook plugin."
+        },
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string",
+            "title": {
+              "en": "Media Title"
+            },
+            "example": {
+              "en": "Fight Club"
+            }
+          },
+          {
+            "name": "userName",
+            "type": "string",
+            "title": {
+              "en": "User Name"
+            },
+            "example": {
+              "en": "Bernard"
+            }
+          },
+          {
+            "name": "deviceName",
+            "type": "string",
+            "title": {
+              "en": "Device Name"
+            },
+            "example": {
+              "en": "Living Room TV"
+            }
+          },
+          {
+            "name": "itemType",
+            "type": "string",
+            "title": {
+              "en": "Item Type"
+            },
+            "example": {
+              "en": "Movie"
+            }
+          }
+        ],
+        "id": "media_resumed"
       },
       {
         "title": {
@@ -350,11 +461,29 @@
               "en": "Jellyfin Task"
             }
           }
-        ]
+        ],
+        "titleFormatted": {
+          "en": "Start Jellyfin server task [[jellyfin_task]]"
+        }
       }
     ]
   },
   "widgets": {
+    "jellyfin_now_playing": {
+      "name": {
+        "en": "Jellyfin Now Playing"
+      },
+      "settings": [],
+      "transparent": false,
+      "height": 120,
+      "api": {
+        "getNowPlaying": {
+          "method": "GET",
+          "path": "/now-playing"
+        }
+      },
+      "id": "jellyfin_now_playing"
+    },
     "jellyfin_widget": {
       "name": {
         "en": "Jellyfin Recently Added"
