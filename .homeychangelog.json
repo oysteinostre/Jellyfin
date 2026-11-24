@@ -25,5 +25,8 @@
   },
   "1.2.0": {
     "en": "New triggers for when a player pauses or resumes (turn on Playback Progress in the Jellyfin Webhook plugin). \"New media has been added\" now has a Poster image token. New \"Jellyfin Now Playing\" widget. Clearer step-by-step webhook setup in the app settings."
+  },
+  "1.2.1": {
+    "en": "Redesigned \"Jellyfin Now Playing\" widget: blurred poster backdrop, animated now-playing indicator, smooth progress bar and time left."
   }
 }

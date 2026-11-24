@@ -1,6 +1,6 @@
 {
   "id": "com.jellyfin.server",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "compatibility": ">=12.1.0",
   "sdk": 3,
   "brandColor": "#007ca6",
