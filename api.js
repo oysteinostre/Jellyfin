@@ -33,10 +33,17 @@ module.exports = {
   /**
    * Handles POST /jellyfin requests from Jellyfin server webhook events.
    */
-  async postJellyfinWebhook({ homey, body }) {
-    homey.app.log('[API postJellyfinWebhook] Request received with payload:', JSON.stringify(body, null, 2));
+  async postJellyfinWebhook({ homey, body, query }) {
     const app = homey.app;
-    const payload = body;
+
+    // Opt-in secret: only enforced once the user has turned it on in the app settings.
+    if (!app.isWebhookAuthorized(query)) {
+      app.error('[API postJellyfinWebhook] Rejected request with missing or wrong token.');
+      throw new Error('Unauthorized');
+    }
+
+    const payload = body || {};
+    app.log(`[API postJellyfinWebhook] Request received: ${payload.NotificationType || 'unknown type'}`);
 
     // Map Jellyfin NotificationType to Homey eventType
     const notificationType = payload.NotificationType;
@@ -135,44 +142,6 @@ module.exports = {
     }
   },
 
-  getRecentItems: widgetApi.getRecentItems,
-
-  JellyfinApiClient: class {
-    constructor(baseUrl, apiKey) {
-      this.baseUrl = baseUrl;
-      this.apiKey = apiKey;
-      this.headers = {
-        'X-Emby-Token': this.apiKey,
-        'Accept': 'application/json',
-        'Content-Type': 'application/json'
-      };
-    }
-
-    async getScheduledTasks() {
-      const fetch = (await import('node-fetch')).default;
-      const response = await fetch(`${this.baseUrl}/ScheduledTasks`, {
-        method: 'GET',
-        headers: this.headers
-      });
-      if (!response.ok) throw new Error(`Failed to fetch tasks: ${response.statusText}`);
-      return response.json();
-    }
-
-    async startScheduledTask(taskId) {
-      const fetch = (await import('node-fetch')).default;
-      // Ensure taskId is a string (not an object)
-      const id = typeof taskId === 'object' && taskId.id ? taskId.id : taskId;
-      const response = await fetch(`${this.baseUrl}/ScheduledTasks/Running/${id}`, {
-        method: 'POST',
-        headers: this.headers
-      });
-      if (!response.ok) throw new Error(`Failed to start task ${id}: ${response.statusText}`);
-      return true;
-    }
-  }
-
-  // No need to expose JellyfinApiClient as an API endpoint in app.json, since it's only used internally.
-  // If you have an "api" section in app.json, do NOT add JellyfinApiClient there.
-  // This warning can be ignored unless you are trying to expose a REST endpoint for JellyfinApiClient.
+  getRecentItems: widgetApi.getRecentItems
 
 };

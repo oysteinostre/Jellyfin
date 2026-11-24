@@ -17,6 +17,7 @@ function onHomeyReady(Homey) {
     if (copyButton) { copyButton.disabled = isError || !webhookUrl; }
   }
 
+  function loadWebhookUrl() {
   console.log('Attempting to fetch webhook URL...');
   Homey.api('GET', '/webhookurl', null, (err, url) => {
     if (err) {
@@ -36,6 +37,50 @@ function onHomeyReady(Homey) {
         webhookUrl = null;
       }
   });
+  }
+  loadWebhookUrl();
+
+  // --- Opt-in webhook secret ---
+  const secretToggle = document.getElementById('webhook-secret-toggle');
+  const secretFeedback = document.getElementById('secret-feedback');
+
+  function showSecretFeedback(message, isError = false) {
+    if (!secretFeedback) return;
+    secretFeedback.textContent = message;
+    secretFeedback.className = isError ? 'save-feedback error' : 'save-feedback success';
+  }
+
+  function generateSecret() {
+    const bytes = new Uint8Array(24);
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  if (secretToggle) {
+    Homey.get('webhookSecret', (err, value) => {
+      if (!err) secretToggle.checked = !!value;
+    });
+
+    secretToggle.addEventListener('change', () => {
+      const enable = secretToggle.checked;
+      const done = (err) => {
+        if (err) {
+          secretToggle.checked = !enable;
+          showSecretFeedback('Could not save the setting.', true);
+          return;
+        }
+        showSecretFeedback(enable
+          ? 'Secret turned on. Copy the new URL into Jellyfin.'
+          : 'Secret turned off. Copy the URL into Jellyfin again.');
+        loadWebhookUrl();
+      };
+      if (enable) {
+        Homey.set('webhookSecret', generateSecret(), done);
+      } else {
+        Homey.unset('webhookSecret', done);
+      }
+    });
+  }
 
   if (copyButton && urlDisplayElement) {
     copyButton.addEventListener('click', () => {

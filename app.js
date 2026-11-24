@@ -1,6 +1,8 @@
 'use strict';
 
+const crypto = require('crypto');
 const Homey = require('homey');
+const { jellyfinRequest, JellyfinApiClient } = require('./lib/jellyfin');
 
 class MediaFlowTriggerApp extends Homey.App {
 
@@ -8,8 +10,6 @@ class MediaFlowTriggerApp extends Homey.App {
   mediaPlayedTrigger = null;
   mediaAddedTrigger = null;
   mediaStoppedTrigger = null;
-  mediaPausedTrigger = null;
-  mediaResumedTrigger = null;
   mediaRemovedTrigger = null;
   pluginUpdatedOrInstalledTrigger = null;
 
@@ -58,7 +58,7 @@ class MediaFlowTriggerApp extends Homey.App {
     startJellyfinTaskActionCard.getArgument('jellyfin_task')
       .registerAutocompleteListener(async (query, args) => {
         try {
-          const apiClient = await this.getJellyfinApiClient(args.device);
+          const apiClient = await this.getJellyfinApiClient();
           const tasks = await apiClient.getScheduledTasks();
 
           let choices = tasks.map(task => ({
@@ -86,7 +86,7 @@ class MediaFlowTriggerApp extends Homey.App {
         throw new Error('No Jellyfin task selected or task ID is missing.');
       }
       try {
-        const apiClient = await this.getJellyfinApiClient(args.device);
+        const apiClient = await this.getJellyfinApiClient();
         await apiClient.startScheduledTask(taskIdToRun);
         this.homey.log(`Jellyfin task '${taskIdToRun}' started successfully.`);
         return true;
@@ -104,66 +104,122 @@ class MediaFlowTriggerApp extends Homey.App {
 
     // --- Generate Webhook URL ---
     try {
-      const cloudId = await this.homey.cloud.getHomeyId();
-      if (!cloudId) throw new Error('Could not retrieve Homey Cloud ID.');
-      const appId = this.id || 'com.jellyfin.server';
-      this.jellyfinWebhookUrl = `https://${cloudId}.connect.athom.com/api/app/${appId}/jellyfin`;
-      this.log(`App Webhook URL for Jellyfin configuration: ${this.jellyfinWebhookUrl}`);
+      const url = await this.getBaseWebhookUrl();
+      this.log(`App Webhook URL for Jellyfin configuration: ${url}`);
     } catch (error) {
-      this.error("Fatal Error: Could not generate webhook URL.", error);
+      this.error('Fatal Error: Could not generate webhook URL.', error);
       this.jellyfinWebhookUrl = null;
     }
 
     this.log('Jellyfin app initialized.');
   }
 
+  // --- Helpers ---
+
+  /**
+   * Returns server address and API key, or throws a user-readable error when either is missing.
+   */
+  requireSettings() {
+    const serverAddress = this.getServerAddress();
+    const apiKey = this.getApiKey();
+    if (!serverAddress || !apiKey) {
+      this.error('Jellyfin server address or API key not set.');
+      throw new Error('Jellyfin settings missing.');
+    }
+    return { serverAddress, apiKey };
+  }
+
+  async jellyfin(path, options = {}) {
+    const { serverAddress, apiKey } = this.requireSettings();
+    return jellyfinRequest(serverAddress, apiKey, path, { fetchImpl: this.fetchImpl, ...options });
+  }
+
+  async getSessions() {
+    const response = await this.jellyfin('/Sessions');
+    return response.json();
+  }
+
+  async sendPlaystateCommand(sessionId, command) {
+    await this.jellyfin(`/Sessions/${encodeURIComponent(sessionId)}/Playing/${command}`, { method: 'POST' });
+  }
+
+  findSession(sessions, userName, deviceName) {
+    return sessions.find(session =>
+      session.UserName === userName &&
+      session.DeviceName === deviceName &&
+      session.NowPlayingItem
+    );
+  }
+
   // --- Action Handlers ---
   registerPauseAction() {
     const pauseActionCard = this.homey.flow.getActionCard('pause_playback');
-    pauseActionCard.registerRunListener(async (args) => { 
-      this.log(`Pause playback action triggered for user: ${args.userName}, device: ${args.deviceName}`); 
-
-      const serverAddress = this.getServerAddress();
-      const apiKey = this.getApiKey();
-
-      if (!serverAddress || !apiKey) {
-        this.error('Jellyfin server address or API key not set.');
-        throw new Error('Jellyfin settings missing.');
-      }
-      if (!args.userName || !args.deviceName) { 
+    pauseActionCard.registerRunListener(async (args) => {
+      this.log(`Pause playback action triggered for user: ${args.userName}, device: ${args.deviceName}`);
+      this.requireSettings();
+      if (!args.userName || !args.deviceName) {
         this.error('User Name or Device Name argument missing in flow card.');
         throw new Error('User Name or Device Name required.');
       }
 
-      const fetch = (await import('node-fetch')).default;
-      const url = `${serverAddress}/Sessions?api_key=${apiKey}`;
-
       try {
-        const sessionsRes = await fetch(url, { headers: { Accept: 'application/json' } });
-        if (!sessionsRes.ok) {
-           throw new Error(`Failed to fetch sessions: ${sessionsRes.statusText}`);
-        }
-        const sessions = await sessionsRes.json();
-
-        const targetSession = sessions.find(session =>
-          session.UserName === args.userName &&
-          session.DeviceName === args.deviceName &&
-          session.NowPlayingItem
-        );
-
-        if (targetSession) {
-          this.log(`Found matching session: ${targetSession.Id}. Pausing...`);
-          await fetch(`${serverAddress}/Sessions/${targetSession.Id}/Playing/Pause?api_key=${apiKey}`, { method: 'POST' });
-          this.log('Pause command sent successfully.');
-          return true;
-        } else {
+        const sessions = await this.getSessions();
+        const targetSession = this.findSession(sessions, args.userName, args.deviceName);
+        if (!targetSession) {
           this.log(`No active playing session found for user '${args.userName}' on device '${args.deviceName}'.`);
-          throw new Error(`No active session found for ${args.userName} on ${args.deviceName}`); 
+          throw new Error(`No active session found for ${args.userName} on ${args.deviceName}`);
         }
-
+        this.log(`Found matching session: ${targetSession.Id}. Pausing...`);
+        await this.sendPlaystateCommand(targetSession.Id, 'Pause');
+        this.log('Pause command sent successfully.');
+        return true;
       } catch (error) {
         this.error('Error during pause action:', error);
-        throw error; 
+        throw error;
+      }
+    });
+  }
+
+  registerResumeAction() {
+    // Existing card: resumes every session that has something loaded, as it always has.
+    const resumeActionCard = this.homey.flow.getActionCard('resume_playback');
+    resumeActionCard.registerRunListener(async () => {
+      this.log('Resume playback action triggered.');
+      this.requireSettings();
+
+      try {
+        const sessions = await this.getSessions();
+        const active = sessions.filter(session => session.NowPlayingItem);
+        await Promise.all(active.map(session => this.sendPlaystateCommand(session.Id, 'Unpause')));
+        this.log(`Resume action sent to ${active.length} session(s).`);
+        return true;
+      } catch (error) {
+        this.error('Error during resume action:', error);
+        throw error;
+      }
+    });
+
+    // New card: resume a single user's playback on a single device, mirroring the pause card.
+    const resumeForUserCard = this.homey.flow.getActionCard('resume_playback_for_user');
+    resumeForUserCard.registerRunListener(async (args) => {
+      this.log(`Resume playback action triggered for user: ${args.userName}, device: ${args.deviceName}`);
+      this.requireSettings();
+      if (!args.userName || !args.deviceName) {
+        throw new Error('User Name or Device Name required.');
+      }
+
+      try {
+        const sessions = await this.getSessions();
+        const targetSession = this.findSession(sessions, args.userName, args.deviceName);
+        if (!targetSession) {
+          throw new Error(`No active session found for ${args.userName} on ${args.deviceName}`);
+        }
+        await this.sendPlaystateCommand(targetSession.Id, 'Unpause');
+        this.log('Resume command sent successfully.');
+        return true;
+      } catch (error) {
+        this.error('Error during resume-for-user action:', error);
+        throw error;
       }
     });
   }
@@ -172,66 +228,12 @@ class MediaFlowTriggerApp extends Homey.App {
     const rebootActionCard = this.homey.flow.getActionCard('reboot_server');
     rebootActionCard.registerRunListener(async () => {
       this.log('Reboot server action triggered.');
-
-      const serverAddress = this.getServerAddress();
-      const apiKey = this.getApiKey();
-
-      if (!serverAddress || !apiKey) {
-        this.error('Jellyfin server address or API key not set.');
-        throw new Error('Jellyfin settings missing.');
-      }
-
-      const fetch = (await import('node-fetch')).default;
-      const url = `${serverAddress}/System/Restart?api_key=${apiKey}`;
-
       try {
-        const response = await fetch(url, { method: 'POST' });
-
-        if (!response.ok) {
-          throw new Error(`Failed to trigger server reboot: ${response.statusText} (Status: ${response.status})`);
-        }
-
+        await this.jellyfin('/System/Restart', { method: 'POST' });
         this.log('Server reboot triggered successfully.');
         return true;
-
       } catch (error) {
         this.error('Error during server reboot action:', error);
-        throw error;
-      }
-    });
-  }
-
-  registerResumeAction() {
-    const resumeActionCard = this.homey.flow.getActionCard('resume_playback');
-    resumeActionCard.registerRunListener(async () => {
-      this.log('Resume playback action triggered.');
-
-      const serverAddress = this.getServerAddress();
-      const apiKey = this.getApiKey();
-
-      if (!serverAddress || !apiKey) {
-        this.error('Jellyfin server address or API key not set.');
-        throw new Error('Jellyfin settings missing.');
-      }
-
-      const fetch = (await import('node-fetch')).default;
-      const url = `${serverAddress}/Sessions?api_key=${apiKey}`;
-
-      try {
-        const sessionsRes = await fetch(url, { headers: { Accept: 'application/json' } });
-        const sessions = await sessionsRes.json();
-
-        await Promise.all(sessions.map(async session => {
-          if (session.NowPlayingItem) {
-            await fetch(`${serverAddress}/Sessions/${session.Id}/Playing/Unpause?api_key=${apiKey}`, { method: 'POST' });
-          }
-        }));
-
-        this.log('Resume action executed successfully.');
-        return true;
-
-      } catch (error) {
-        this.error('Error during resume action:', error);
         throw error;
       }
     });
@@ -241,28 +243,10 @@ class MediaFlowTriggerApp extends Homey.App {
     const refreshActionCard = this.homey.flow.getActionCard('refresh_library');
     refreshActionCard.registerRunListener(async () => {
       this.log('Refresh Library action triggered.');
-  
-      const serverAddress = this.getServerAddress();
-      const apiKey = this.getApiKey();
-  
-      if (!serverAddress || !apiKey) {
-        this.error('Jellyfin server address or API key not set.');
-        throw new Error('Jellyfin settings missing.');
-      }
-  
-      const fetch = (await import('node-fetch')).default;
-      const url = `${serverAddress}/Library/Refresh?api_key=${apiKey}`;
-  
       try {
-        const response = await fetch(url, { method: 'POST' }); 
-  
-        if (!response.ok) {
-          throw new Error(`Failed to trigger library refresh: ${response.statusText} (Status: ${response.status})`);
-        }
-  
+        await this.jellyfin('/Library/Refresh', { method: 'POST' });
         this.log('Library refresh triggered successfully.');
         return true;
-  
       } catch (error) {
         this.error('Error during library refresh action:', error);
         throw error;
@@ -270,21 +254,50 @@ class MediaFlowTriggerApp extends Homey.App {
     });
   }
 
-  // --- Webhook URL Getter ---
-  async getAppWebhookUrl() {
-    this.log('[getAppWebhookUrl] Method called.');
+  // --- Webhook URL ---
+
+  /**
+   * The base webhook URL, without any secret. This is the URL every existing install was set up with.
+   */
+  async getBaseWebhookUrl() {
     if (!this.jellyfinWebhookUrl) {
       const cloudId = await this.homey.cloud.getHomeyId();
       if (!cloudId) {
-        this.error('[getAppWebhookUrl] Failed to get cloudId.');
+        this.error('[getBaseWebhookUrl] Failed to get cloudId.');
         throw new Error('Could not retrieve Homey Cloud ID.');
       }
       const appId = this.id || 'com.jellyfin.server';
       this.jellyfinWebhookUrl = `https://${cloudId}.connect.athom.com/api/app/${appId}/jellyfin`;
-      this.log(`[getAppWebhookUrl] Generated URL: ${this.jellyfinWebhookUrl}`);
+      this.log(`[getBaseWebhookUrl] Generated URL: ${this.jellyfinWebhookUrl}`);
     }
-
     return this.jellyfinWebhookUrl;
+  }
+
+  /**
+   * The URL to paste into Jellyfin. Includes the secret when the user has turned one on.
+   */
+  async getAppWebhookUrl() {
+    this.log('[getAppWebhookUrl] Method called.');
+    const base = await this.getBaseWebhookUrl();
+    const secret = this.getWebhookSecret();
+    return secret ? `${base}?token=${encodeURIComponent(secret)}` : base;
+  }
+
+  getWebhookSecret() {
+    return this.homey.settings.get('webhookSecret') || null;
+  }
+
+  /**
+   * Opt-in protection for the public webhook. With no secret set, every request is accepted,
+   * exactly as before. With a secret set, the request must carry ?token=<secret>.
+   */
+  isWebhookAuthorized(query) {
+    const secret = this.getWebhookSecret();
+    if (!secret) return true;
+    const given = query && typeof query.token === 'string' ? query.token : '';
+    const a = Buffer.from(given);
+    const b = Buffer.from(secret);
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
   getServerAddress() {
@@ -295,15 +308,9 @@ class MediaFlowTriggerApp extends Homey.App {
     return this.homey.settings.get('apiKey') || null;
   }
 
-  async getJellyfinApiClient(device) {
-    // For now, use the global settings. You can expand this to support per-device config.
-    const { JellyfinApiClient } = require('./api');
-    const serverAddress = this.getServerAddress();
-    const apiKey = this.getApiKey();
-    if (!serverAddress || !apiKey) {
-      throw new Error('Jellyfin server address or API key not set.');
-    }
-    return new JellyfinApiClient(serverAddress, apiKey);
+  async getJellyfinApiClient() {
+    const { serverAddress, apiKey } = this.requireSettings();
+    return new JellyfinApiClient(serverAddress, apiKey, this.fetchImpl);
   }
 
 }

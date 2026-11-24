@@ -1,5 +1,7 @@
 'use strict';
 
+const { authHeaders, joinUrl } = require('../../lib/jellyfin');
+
 module.exports = {
   async getRecentItems({ homey }) {
     homey.app.log('[Widget API] getRecentItems called.');
@@ -14,8 +16,8 @@ module.exports = {
     }
 
     const limit = 5;
-    // Use the API key as a query parameter for best compatibility
-    const jellyfinApiUrl = `${serverAddress}/Items?IncludeItemTypes=Movie&SortBy=DateCreated&SortOrder=Descending&Limit=${limit}&Fields=DateCreated,ImageTags&Recursive=true&api_key=${apiKey}`;
+    // The API key goes in a header, so it is not written to logs or Jellyfin's access log.
+    const jellyfinApiUrl = joinUrl(serverAddress, `/Items?IncludeItemTypes=Movie&SortBy=DateCreated&SortOrder=Descending&Limit=${limit}&Fields=DateCreated,ImageTags&Recursive=true`);
 
     homey.app.log(`[Widget API] Fetching items: ${jellyfinApiUrl}`);
 
@@ -25,6 +27,7 @@ module.exports = {
       const response = await fetch(jellyfinApiUrl, {
         headers: {
           'Accept': 'application/json',
+          ...authHeaders(apiKey),
         },
       });
 
@@ -40,13 +43,13 @@ module.exports = {
         let imageBase64 = null;
 
         if (item.Id && item.ImageTags && item.ImageTags.Primary) {
-          const baseAddress = serverAddress.endsWith('/') ? serverAddress.slice(0, -1) : serverAddress;
-          const imageUrl = `${baseAddress}/Items/${item.Id}/Images/Primary?tag=${item.ImageTags.Primary}&maxWidth=200&quality=90&api_key=${apiKey}`;
+          const imageUrl = joinUrl(serverAddress, `/Items/${item.Id}/Images/Primary?tag=${item.ImageTags.Primary}&maxWidth=200&quality=90`);
 
           try {
             const imgRes = await fetch(imageUrl, {
               headers: {
                 'Accept': 'image/jpeg',
+                ...authHeaders(apiKey),
               },
             });
 
