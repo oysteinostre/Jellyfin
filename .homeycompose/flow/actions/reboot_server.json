@@ -1,7 +1,7 @@
 {
   "id": "reboot_server",
   "title": {
-    "en": "Reboot Jellyfin Server"
+    "en": "Reboot Jellyfin server"
   },
   "args": []
 }

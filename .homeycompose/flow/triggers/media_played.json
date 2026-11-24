@@ -1,6 +1,6 @@
 {
   "title": {
-    "en": "Media playback started"
+    "en": "A player started streaming"
   },
   "hint": {
     "en": "Triggers when media playback begins on Jellyfin."
@@ -10,26 +10,42 @@
     {
       "name": "mediaTitle",
       "type": "string",
-      "title": { "en": "Media Title" },
-      "example": { "en": "Fight Club" }
+      "title": {
+        "en": "Media Title"
+      },
+      "example": {
+        "en": "Fight Club"
+      }
     },
     {
       "name": "userName",
       "type": "string",
-      "title": { "en": "User Name" },
-      "example": { "en": "Bernard" }
+      "title": {
+        "en": "User Name"
+      },
+      "example": {
+        "en": "Bernard"
+      }
     },
     {
       "name": "deviceName",
       "type": "string",
-      "title": { "en": "Device Name" },
-      "example": { "en": "Living Room TV" }
+      "title": {
+        "en": "Device Name"
+      },
+      "example": {
+        "en": "Living Room TV"
+      }
     },
     {
       "name": "itemType",
       "type": "string",
-      "title": { "en": "Item Type" },
-      "example": { "en": "Movie" }
+      "title": {
+        "en": "Item Type"
+      },
+      "example": {
+        "en": "Movie"
+      }
     }
   ]
 }

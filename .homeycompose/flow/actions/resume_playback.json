@@ -1,14 +1,13 @@
 {
-    "id": "resume_playback",
-    "title": {
-      "en": "Resume Jellyfin Playback"
-    },
-    "titleFormatted": {
-      "en": "Resume Jellyfin Playback"
-    },
-    "hint": {
-      "en": "Resumes (un-pauses) the currently paused media on Jellyfin."
-    },
-    "args": []
-  }
-  
+  "id": "resume_playback",
+  "title": {
+    "en": "Resume Jellyfin playback"
+  },
+  "titleFormatted": {
+    "en": "Resume Jellyfin playback"
+  },
+  "hint": {
+    "en": "Resumes (un-pauses) the currently paused media on Jellyfin."
+  },
+  "args": []
+}
