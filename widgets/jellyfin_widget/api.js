@@ -1,84 +1,86 @@
 'use strict';
 
-const { authHeaders, joinUrl } = require('../../lib/jellyfin');
+const { jellyfinRequest } = require('../../lib/jellyfin');
+
+const TYPES = {
+  Movie: 'Movie',
+  Series: 'Series',
+  Episode: 'Episode',
+  MusicAlbum: 'MusicAlbum',
+  all: 'Movie,Series,Episode,MusicAlbum',
+};
+
+/**
+ * Reads the widget's settings from the query string. Widgets placed before these settings
+ * existed send nothing, so the defaults match the old behaviour: the 5 newest movies.
+ */
+function readOptions(query = {}) {
+  const types = TYPES[query.mediaType] || TYPES.Movie;
+  const count = Math.max(1, Math.min(20, parseInt(query.count, 10) || 5));
+  const library = typeof query.library === 'string' && /^[0-9a-fA-F-]{32,36}$/.test(query.library) ? query.library : null;
+  return { types, count, library };
+}
+
+function titleOf(item) {
+  if (item.Type === 'Episode' && item.SeriesName) return `${item.SeriesName} - ${item.Name}`;
+  if (item.Type === 'MusicAlbum' && item.AlbumArtist) return `${item.AlbumArtist} - ${item.Name}`;
+  return item.Name || 'Unknown Title';
+}
 
 module.exports = {
-  async getRecentItems({ homey }) {
-    homey.app.log('[Widget API] getRecentItems called.');
-
+  async getRecentItems({ homey, query }) {
     const app = homey.app;
     const serverAddress = app.getServerAddress();
     const apiKey = app.getApiKey();
 
     if (!serverAddress || !apiKey) {
-      homey.app.warn('[Widget API] Jellyfin configuration missing.');
+      app.log('[Widget API] Jellyfin configuration missing.');
       return [];
     }
 
-    const limit = 5;
-    // The API key goes in a header, so it is not written to logs or Jellyfin's access log.
-    const jellyfinApiUrl = joinUrl(serverAddress, `/Items?IncludeItemTypes=Movie&SortBy=DateCreated&SortOrder=Descending&Limit=${limit}&Fields=DateCreated,ImageTags&Recursive=true`);
-
-    homey.app.log(`[Widget API] Fetching items: ${jellyfinApiUrl}`);
+    const { types, count, library } = readOptions(query);
+    const params = new URLSearchParams({
+      IncludeItemTypes: types,
+      SortBy: 'DateCreated',
+      SortOrder: 'Descending',
+      Limit: String(count),
+      Fields: 'DateCreated',
+      Recursive: 'true',
+    });
+    if (library) params.set('ParentId', library);
 
     try {
-      const fetch = (await import('node-fetch')).default;
-
-      const response = await fetch(jellyfinApiUrl, {
-        headers: {
-          'Accept': 'application/json',
-          ...authHeaders(apiKey),
-        },
-      });
-
-      if (!response.ok) {
-        homey.app.error(`[Widget API] Failed: ${response.status}`);
-        return [];
-      }
-
+      const response = await jellyfinRequest(serverAddress, apiKey, `/Items?${params}`, { fetchImpl: app.fetchImpl });
       const result = await response.json();
       const recentItems = result && result.Items ? result.Items : [];
 
-      const widgetData = await Promise.all(recentItems.map(async (item) => {
-        let imageBase64 = null;
-
-        if (item.Id && item.ImageTags && item.ImageTags.Primary) {
-          const imageUrl = joinUrl(serverAddress, `/Items/${item.Id}/Images/Primary?tag=${item.ImageTags.Primary}&maxWidth=200&quality=90`);
-
+      return await Promise.all(recentItems.map(async (item) => {
+        // Episodes use their series poster, so every tile is the same portrait shape.
+        const imageItemId = item.Type === 'Episode' && item.SeriesId ? item.SeriesId : item.Id;
+        let imageUrl = null;
+        if (imageItemId) {
           try {
-            const imgRes = await fetch(imageUrl, {
-              headers: {
-                'Accept': 'image/jpeg',
-                ...authHeaders(apiKey),
-              },
-            });
-
-            if (imgRes.ok) {
-              const arrayBuffer = await imgRes.arrayBuffer();
-              const buffer = Buffer.from(arrayBuffer);                
-              const mimeType = imgRes.headers.get('content-type') || 'image/jpeg';
-              const base64Image = buffer.toString('base64');
-              imageBase64 = `data:${mimeType};base64,${base64Image}`;
-            } else {
-              homey.app.error(`[Widget API] Image fetch failed for ${item.Name}: ${imgRes.status}`);
-            }
+            const imgRes = await jellyfinRequest(serverAddress, apiKey,
+              `/Items/${encodeURIComponent(imageItemId)}/Images/Primary?maxWidth=200&quality=90`,
+              { headers: { Accept: 'image/*' }, fetchImpl: app.fetchImpl });
+            const buffer = Buffer.from(await imgRes.arrayBuffer());
+            const mimeType = (imgRes.headers && imgRes.headers.get && imgRes.headers.get('content-type')) || 'image/jpeg';
+            imageUrl = `data:${mimeType};base64,${buffer.toString('base64')}`;
           } catch (imgErr) {
-            homey.app.error(`[Widget API] Image error for ${item.Name}:`, imgErr);
+            app.log(`[Widget API] No image for ${item.Name}: ${imgErr.message}`);
           }
         }
-
         return {
-          title: item.Name || 'Unknown Title',
+          title: titleOf(item),
           timestamp: item.DateCreated || null,
-          imageUrl: imageBase64,
+          imageUrl,
         };
       }));
-
-      return widgetData;
-
-    } catch (fetchError) {
-      homey.app.error('[Widget API] Error:', fetchError);
+    } catch (error) {
+      app.error('[Widget API] Error:', error.message);
       return [];
     }
-  }
+  },
+
+  _readOptions: readOptions,
 };

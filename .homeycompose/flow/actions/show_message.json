@@ -1,0 +1,47 @@
+{
+  "id": "show_message",
+  "title": {
+    "en": "Show a message on a Jellyfin screen"
+  },
+  "titleFormatted": {
+    "en": "Show [[text]] on [[device]] for [[seconds]] seconds"
+  },
+  "hint": {
+    "en": "Shows a pop-up message on a Jellyfin player, for example on your TV. The Jellyfin app must be open on that player."
+  },
+  "args": [
+    {
+      "name": "text",
+      "type": "text",
+      "title": {
+        "en": "Message"
+      },
+      "placeholder": {
+        "en": "Someone is at the door"
+      }
+    },
+    {
+      "name": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Device"
+      },
+      "placeholder": {
+        "en": "Choose a player, or all players"
+      }
+    },
+    {
+      "name": "seconds",
+      "type": "number",
+      "title": {
+        "en": "Seconds"
+      },
+      "min": 1,
+      "max": 300,
+      "step": 1,
+      "placeholder": {
+        "en": "10"
+      }
+    }
+  ]
+}

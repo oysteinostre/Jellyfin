@@ -1,0 +1,37 @@
+{
+  "id": "set_volume",
+  "title": {
+    "en": "Set the volume on a Jellyfin player"
+  },
+  "titleFormatted": {
+    "en": "Set the volume on [[device]] to [[volume]]"
+  },
+  "hint": {
+    "en": "Only works on players that let Jellyfin control their volume, such as the web app and some TV apps."
+  },
+  "args": [
+    {
+      "name": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Device"
+      },
+      "placeholder": {
+        "en": "Choose a Jellyfin player"
+      }
+    },
+    {
+      "name": "volume",
+      "type": "range",
+      "title": {
+        "en": "Volume"
+      },
+      "min": 0,
+      "max": 1,
+      "step": 0.01,
+      "label": "%",
+      "labelMultiplier": 100,
+      "labelDecimals": 0
+    }
+  ]
+}

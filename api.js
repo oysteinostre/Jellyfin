@@ -108,6 +108,37 @@ module.exports = {
           });
           triggered = 'plugin_updated_or_installed';
           break;
+        case 'TaskCompleted':
+          await app.taskCompletedTrigger.trigger({
+            taskName: payload.TaskName || payload.ResultName || 'Unknown task',
+            status: payload.ResultStatus || '',
+            errorMessage: payload.ResultErrorMessage || '',
+          });
+          triggered = 'task_completed';
+          break;
+        case 'AuthenticationFailure':
+          await app.loginFailedTrigger.trigger({
+            userName: payload.Username || payload.NotificationUsername || '',
+            deviceName: payload.DeviceName || '',
+            client: payload.App || payload.ClientName || '',
+            ipAddress: payload.RemoteEndPoint || '',
+          });
+          triggered = 'login_failed';
+          break;
+        case 'UserLockedOut':
+          await app.userLockedOutTrigger.trigger({
+            userName: payload.NotificationUsername || payload.Username || payload.Name || '',
+          });
+          triggered = 'user_locked_out';
+          break;
+        case 'PendingRestart':
+          await app.restartNeededTrigger.trigger({});
+          triggered = 'restart_needed';
+          break;
+        case 'SubtitleDownloadFailure':
+          await app.subtitleDownloadFailedTrigger.trigger({ mediaTitle: formattedTitle, itemType });
+          triggered = 'subtitle_download_failed';
+          break;
         default:
           app.log(`[API postJellyfinWebhook] Unhandled NotificationType: ${notificationType}`);
           return { status: 'ignored', notificationType };

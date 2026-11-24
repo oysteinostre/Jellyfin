@@ -1,0 +1,10 @@
+{
+  "id": "restart_needed",
+  "title": {
+    "en": "The Jellyfin server needs a restart"
+  },
+  "hint": {
+    "en": "Triggers when Jellyfin asks for a restart, for example after a plugin update. Needs \"Pending Restart\" ticked in the Jellyfin Webhook plugin."
+  },
+  "tokens": []
+}

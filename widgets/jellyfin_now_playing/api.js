@@ -64,7 +64,7 @@ module.exports = {
    * Returns what is playing on the Jellyfin server right now, for the Now Playing widget.
    * Response: { configured: boolean, sessions: [...] }
    */
-  async getNowPlaying({ homey }) {
+  async getNowPlaying({ homey, query }) {
     const app = homey.app;
     const serverAddress = app.getServerAddress();
     const apiKey = app.getApiKey();
@@ -73,7 +73,11 @@ module.exports = {
     const response = await jellyfinRequest(serverAddress, apiKey, '/Sessions', { fetchImpl: app.fetchImpl });
     const sessions = await response.json();
 
-    const playing = sessions.filter(s => s.NowPlayingItem).slice(0, MAX_SESSIONS);
+    // "Show playback for" widget setting: only this user's sessions. Empty means everyone.
+    const userId = query && typeof query.userId === 'string' && query.userId ? query.userId : null;
+    const playing = sessions
+      .filter(s => s.NowPlayingItem && (!userId || s.UserId === userId))
+      .slice(0, MAX_SESSIONS);
     const result = await Promise.all(playing.map(async (s) => {
       const item = s.NowPlayingItem;
       const state = s.PlayState || {};
@@ -92,7 +96,7 @@ module.exports = {
       };
     }));
 
-    return { configured: true, sessions: result };
+    return { configured: true, filtered: !!userId, sessions: result };
   },
 
   _posterCache: posterCache,

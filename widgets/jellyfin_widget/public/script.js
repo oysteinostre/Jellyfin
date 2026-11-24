@@ -3,8 +3,21 @@
 function onHomeyReady(Homey) {
     const itemsContainer = document.getElementById('items');
 
+    // Turns the widget's settings into a query string for the widget API.
+    function settingsQuery() {
+        const settings = (typeof Homey.getSettings === 'function' && Homey.getSettings()) || {};
+        const params = new URLSearchParams();
+        if (settings.mediaType) params.set('mediaType', settings.mediaType);
+        if (settings.count) params.set('count', String(settings.count));
+        const library = settings.library;
+        const libraryId = library && (library.id || (library.data && library.data.id));
+        if (libraryId) params.set('library', libraryId);
+        const text = params.toString();
+        return text ? `?${text}` : '';
+    }
+
     function fetchAndUpdateList() {
-        Homey.api('GET', '/items', null)
+        Homey.api('GET', `/items${settingsQuery()}`, null)
             .then(items => {
                 if (Array.isArray(items)) {
                     updateListDisplay(items);

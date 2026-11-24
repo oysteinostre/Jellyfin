@@ -31,5 +31,8 @@
   },
   "1.2.2": {
     "en": "Now Playing widget: the bottom of the card is no longer cut off, and it now fills the full widget width."
+  },
+  "1.3.0": {
+    "en": "New condition cards: something is playing, a user is playing, a player is paused. New actions: play something on a player, stop, next, previous, set volume, mute, and show a message on a Jellyfin screen. New triggers: server task finished, failed login, user locked out, restart needed, subtitle download failed. Widget settings for Recently Added (type, library, count) and Now Playing (one user)."
   }
 }

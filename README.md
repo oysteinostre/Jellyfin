@@ -16,6 +16,17 @@ Listens for events sent by the Jellyfin Webhook plugin.
 * **New media has been added:** Media Title, Item Type, Poster (image)
 * **Media has been removed:** Media Title, Item Type
 * **A plugin is updated or installed:** Plugin Name, Plugin Version
+* **A Jellyfin server task finished:** Task Name, Status, Error Message (needs "Task Completed")
+* **Someone failed to log in to Jellyfin:** User Name, Device Name, App, IP Address (needs "Authentication Failure")
+* **A Jellyfin user was locked out:** User Name (needs "User Locked Out")
+* **The Jellyfin server needs a restart** (needs "Pending Restart")
+* **Jellyfin couldn't download subtitles:** Media Title, Item Type (needs "Subtitle Download Failure")
+
+### Flow Conditions
+
+* **Something / a movie / an episode / music is playing on Jellyfin** (paused players don't count)
+* **[user] is playing something on Jellyfin**
+* **[player] is paused**
 
 ### Flow Actions (Homey → Jellyfin)
 
@@ -26,11 +37,17 @@ Need the server address and API key in the app settings.
 * **Refresh Jellyfin library**
 * **Reboot Jellyfin server**
 * **Start Jellyfin server task** (picked from a list)
+* **Play / Shuffle / Play an Instant Mix of [item] on [player]** (searches your library)
+* **Stop playback**, **Skip to the next item**, **Go back to the previous item** on a player
+* **Set the volume** and **Mute / unmute** a player (players that support remote volume)
+* **Show a message on a Jellyfin screen** (one player or all connected players)
+
+Players, users and items are picked from lists. A player must be connected to Jellyfin for these to work.
 
 ### Dashboard Widgets
 
-* **Jellyfin Now Playing:** what is playing right now, with poster, user, device and progress.
-* **Jellyfin Recently Added:** the latest movies with their posters.
+* **Jellyfin Now Playing:** what is playing right now, with poster, user, device and progress. Can follow one user.
+* **Jellyfin Recently Added:** the latest movies (or shows, episodes, albums) with their posters. You can pick the type, library and count.
 
 ### Setup
 

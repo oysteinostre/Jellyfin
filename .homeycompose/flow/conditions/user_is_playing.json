@@ -1,0 +1,24 @@
+{
+  "id": "user_is_playing",
+  "title": {
+    "en": "A user !{{is|isn't}} playing something on Jellyfin"
+  },
+  "titleFormatted": {
+    "en": "[[user]] !{{is|isn't}} playing something on Jellyfin"
+  },
+  "hint": {
+    "en": "Checks whether this Jellyfin user is playing something on any player right now. Paused players don't count."
+  },
+  "args": [
+    {
+      "name": "user",
+      "type": "autocomplete",
+      "title": {
+        "en": "User"
+      },
+      "placeholder": {
+        "en": "Choose a Jellyfin user"
+      }
+    }
+  ]
+}

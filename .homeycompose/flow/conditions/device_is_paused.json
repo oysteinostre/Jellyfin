@@ -1,0 +1,24 @@
+{
+  "id": "device_is_paused",
+  "title": {
+    "en": "A Jellyfin player !{{is|isn't}} paused"
+  },
+  "titleFormatted": {
+    "en": "[[device]] !{{is|isn't}} paused"
+  },
+  "hint": {
+    "en": "Checks whether this player has something paused right now."
+  },
+  "args": [
+    {
+      "name": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Device"
+      },
+      "placeholder": {
+        "en": "Choose a Jellyfin player"
+      }
+    }
+  ]
+}

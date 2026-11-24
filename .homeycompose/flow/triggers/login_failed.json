@@ -1,0 +1,51 @@
+{
+  "id": "login_failed",
+  "title": {
+    "en": "Someone failed to log in to Jellyfin"
+  },
+  "hint": {
+    "en": "Needs \"Authentication Failure\" ticked in the Jellyfin Webhook plugin."
+  },
+  "tokens": [
+    {
+      "name": "userName",
+      "type": "string",
+      "title": {
+        "en": "User Name"
+      },
+      "example": {
+        "en": "bernard"
+      }
+    },
+    {
+      "name": "deviceName",
+      "type": "string",
+      "title": {
+        "en": "Device Name"
+      },
+      "example": {
+        "en": "iPhone"
+      }
+    },
+    {
+      "name": "client",
+      "type": "string",
+      "title": {
+        "en": "App"
+      },
+      "example": {
+        "en": "Jellyfin Mobile (iOS)"
+      }
+    },
+    {
+      "name": "ipAddress",
+      "type": "string",
+      "title": {
+        "en": "IP Address"
+      },
+      "example": {
+        "en": "192.168.1.50"
+      }
+    }
+  ]
+}

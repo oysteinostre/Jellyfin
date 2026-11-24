@@ -2,7 +2,68 @@
   "name": {
     "en": "Jellyfin Recently Added"
   },
-  "settings": [],
+  "settings": [
+    {
+      "id": "mediaType",
+      "type": "dropdown",
+      "title": {
+        "en": "Show"
+      },
+      "value": "Movie",
+      "values": [
+        {
+          "id": "Movie",
+          "title": {
+            "en": "Movies"
+          }
+        },
+        {
+          "id": "Series",
+          "title": {
+            "en": "TV shows"
+          }
+        },
+        {
+          "id": "Episode",
+          "title": {
+            "en": "Episodes"
+          }
+        },
+        {
+          "id": "MusicAlbum",
+          "title": {
+            "en": "Albums"
+          }
+        },
+        {
+          "id": "all",
+          "title": {
+            "en": "Everything"
+          }
+        }
+      ]
+    },
+    {
+      "id": "library",
+      "type": "autocomplete",
+      "title": {
+        "en": "Library"
+      },
+      "hint": {
+        "en": "Leave empty to show all libraries."
+      }
+    },
+    {
+      "id": "count",
+      "type": "number",
+      "title": {
+        "en": "How many"
+      },
+      "value": 5,
+      "min": 1,
+      "max": 20
+    }
+  ],
   "transparent": false,
   "reload": false,
   "api": {
