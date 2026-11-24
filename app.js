@@ -16,6 +16,11 @@ class MediaFlowTriggerApp extends Homey.App {
   mediaPausedTrigger = null;
   mediaResumedTrigger = null;
   pluginUpdatedOrInstalledTrigger = null;
+  taskCompletedTrigger = null;
+  loginFailedTrigger = null;
+  userLockedOutTrigger = null;
+  restartNeededTrigger = null;
+  subtitleDownloadFailedTrigger = null;
 
   // --- App State ---
   jellyfinWebhookUrl = null;
@@ -48,6 +53,11 @@ class MediaFlowTriggerApp extends Homey.App {
 
       this.mediaPausedTrigger = this.homey.flow.getTriggerCard('media_paused');
       this.mediaResumedTrigger = this.homey.flow.getTriggerCard('media_resumed');
+      this.taskCompletedTrigger = this.homey.flow.getTriggerCard('task_completed');
+      this.loginFailedTrigger = this.homey.flow.getTriggerCard('login_failed');
+      this.userLockedOutTrigger = this.homey.flow.getTriggerCard('user_locked_out');
+      this.restartNeededTrigger = this.homey.flow.getTriggerCard('restart_needed');
+      this.subtitleDownloadFailedTrigger = this.homey.flow.getTriggerCard('subtitle_download_failed');
 
       // Verify all triggers are properly initialized
       if (!this.mediaAddedTrigger) {
@@ -109,6 +119,9 @@ class MediaFlowTriggerApp extends Homey.App {
     this.registerResumeAction();
     this.registerRefreshLibraryAction();
     this.registerRebootServerAction();
+    this.registerConditionCards();
+    this.registerPlayerActions();
+    this.registerWidgetSettings();
 
     // --- Generate Webhook URL ---
     try {
@@ -260,6 +273,264 @@ class MediaFlowTriggerApp extends Homey.App {
         throw error;
       }
     });
+  }
+
+  // --- Players, users and library items (shared by the conditions and player actions) ---
+
+  static ALL_PLAYERS_ID = '__all__';
+
+  sessionMatchesDevice(session, device) {
+    if (!device) return false;
+    if (device.id && session.DeviceId === device.id) return true;
+    return !!device.name && session.DeviceName === device.name;
+  }
+
+  sessionMatchesUser(session, user) {
+    if (!user) return false;
+    if (user.id && session.UserId === user.id) return true;
+    return !!user.name && session.UserName === user.name;
+  }
+
+  isActivelyPlaying(session) {
+    return !!session.NowPlayingItem && !(session.PlayState && session.PlayState.IsPaused);
+  }
+
+  /**
+   * Finds the session for a player chosen in a Flow card. Throws a readable error when
+   * the player isn't connected, because Jellyfin can only control players that are online.
+   */
+  async requireSessionForDevice(device) {
+    const sessions = await this.getSessions();
+    const matches = sessions.filter(session => this.sessionMatchesDevice(session, device));
+    if (!matches.length) {
+      throw new Error(`${(device && device.name) || 'That player'} isn't connected to Jellyfin right now.`);
+    }
+    // Prefer the session that is playing something, then the most recently active one.
+    matches.sort((a, b) => (!!b.NowPlayingItem - !!a.NowPlayingItem)
+      || String(b.LastActivityDate || '').localeCompare(String(a.LastActivityDate || '')));
+    return matches[0];
+  }
+
+  filterChoices(choices, query) {
+    if (!query) return choices;
+    const q = query.toLowerCase();
+    return choices.filter(choice => choice.name.toLowerCase().includes(q)
+      || (choice.description && choice.description.toLowerCase().includes(q)));
+  }
+
+  /**
+   * Players for autocomplete: the ones connected now, plus the ones Jellyfin remembers.
+   */
+  async getDeviceChoices(query, { includeAll = false } = {}) {
+    const choices = new Map();
+    const sessions = await this.getSessions().catch(() => []);
+    for (const session of sessions) {
+      if (!session.DeviceId || choices.has(session.DeviceId)) continue;
+      choices.set(session.DeviceId, {
+        name: session.DeviceName || session.Client || 'Unknown player',
+        description: [session.Client, session.UserName, 'connected'].filter(Boolean).join(' · '),
+        id: session.DeviceId,
+      });
+    }
+    try {
+      const response = await this.jellyfin('/Devices');
+      const data = await response.json();
+      for (const device of (data && data.Items) || []) {
+        if (!device.Id || choices.has(device.Id)) continue;
+        choices.set(device.Id, {
+          name: device.Name || device.AppName || 'Unknown player',
+          description: [device.AppName, device.LastUserName].filter(Boolean).join(' · '),
+          id: device.Id,
+        });
+      }
+    } catch (error) {
+      this.error('Could not list Jellyfin devices:', error.message);
+    }
+    const list = this.filterChoices([...choices.values()], query);
+    if (includeAll) list.unshift({ name: 'All connected players', id: MediaFlowTriggerApp.ALL_PLAYERS_ID });
+    return list;
+  }
+
+  async getUserChoices(query) {
+    const response = await this.jellyfin('/Users');
+    const users = await response.json();
+    return this.filterChoices((users || []).map(user => ({ name: user.Name, id: user.Id })), query);
+  }
+
+  static PLAYABLE_TYPES = 'Movie,Series,Episode,MusicAlbum,MusicArtist,Audio,Playlist,BoxSet';
+
+  describeItem(item) {
+    const typeNames = {
+      Movie: 'Movie', Series: 'Series', Episode: 'Episode', MusicAlbum: 'Album',
+      MusicArtist: 'Artist', Audio: 'Track', Playlist: 'Playlist', BoxSet: 'Collection',
+    };
+    const parts = [typeNames[item.Type] || item.Type];
+    if (item.Type === 'Episode' && item.SeriesName) parts.push(item.SeriesName);
+    else if ((item.Type === 'Audio' || item.Type === 'MusicAlbum') && item.AlbumArtist) parts.push(item.AlbumArtist);
+    if (item.ProductionYear && item.Type !== 'Episode') parts.push(String(item.ProductionYear));
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  async getItemChoices(query) {
+    const params = new URLSearchParams({
+      Recursive: 'true',
+      Limit: '20',
+      IncludeItemTypes: query ? MediaFlowTriggerApp.PLAYABLE_TYPES : 'Playlist',
+      Fields: 'ProductionYear',
+      SortBy: 'SortName',
+    });
+    if (query) params.set('searchTerm', query);
+    const response = await this.jellyfin(`/Items?${params}`);
+    const data = await response.json();
+    return ((data && data.Items) || []).map(item => ({
+      name: item.Name || 'Unknown',
+      description: this.describeItem(item),
+      id: item.Id,
+    }));
+  }
+
+  registerAutocomplete(card, argName, fn) {
+    card.getArgument(argName).registerAutocompleteListener(async (query) => {
+      try {
+        return await fn(query);
+      } catch (error) {
+        this.error(`Autocomplete for ${argName} failed:`, error.message);
+        return [];
+      }
+    });
+  }
+
+  // --- Condition cards ---
+
+  registerConditionCards() {
+    const somethingPlaying = this.homey.flow.getConditionCard('something_playing');
+    somethingPlaying.registerRunListener(async (args) => {
+      const sessions = await this.getSessions();
+      const type = args.mediaType || 'any';
+      return sessions.some(session => this.isActivelyPlaying(session)
+        && (type === 'any' || session.NowPlayingItem.Type === type));
+    });
+
+    const userPlaying = this.homey.flow.getConditionCard('user_is_playing');
+    this.registerAutocomplete(userPlaying, 'user', query => this.getUserChoices(query));
+    userPlaying.registerRunListener(async (args) => {
+      const sessions = await this.getSessions();
+      return sessions.some(session => this.sessionMatchesUser(session, args.user) && this.isActivelyPlaying(session));
+    });
+
+    const devicePaused = this.homey.flow.getConditionCard('device_is_paused');
+    this.registerAutocomplete(devicePaused, 'device', query => this.getDeviceChoices(query));
+    devicePaused.registerRunListener(async (args) => {
+      const sessions = await this.getSessions();
+      return sessions.some(session => this.sessionMatchesDevice(session, args.device)
+        && !!session.NowPlayingItem && !!(session.PlayState && session.PlayState.IsPaused));
+    });
+  }
+
+  // --- Player actions ---
+
+  async sendGeneralCommand(sessionId, name, args) {
+    await this.jellyfin(`/Sessions/${encodeURIComponent(sessionId)}/Command`, {
+      method: 'POST',
+      body: args ? { Name: name, Arguments: args } : { Name: name },
+    });
+  }
+
+  registerPlayerActions() {
+    const deviceCard = (id, run, options) => {
+      const card = this.homey.flow.getActionCard(id);
+      this.registerAutocomplete(card, 'device', query => this.getDeviceChoices(query, options));
+      card.registerRunListener(async (args) => {
+        this.requireSettings();
+        if (!args.device) throw new Error('Choose a Jellyfin player in the card.');
+        await run(args);
+        return true;
+      });
+      return card;
+    };
+
+    deviceCard('show_message', async (args) => {
+      const text = String(args.text || '').trim();
+      if (!text) throw new Error('The message is empty.');
+      const seconds = Number(args.seconds) > 0 ? Number(args.seconds) : 10;
+      const body = { Header: 'Homey', Text: text, TimeoutMs: Math.round(seconds * 1000) };
+
+      let targets;
+      if (args.device.id === MediaFlowTriggerApp.ALL_PLAYERS_ID) {
+        const sessions = await this.getSessions();
+        targets = sessions.filter(session => session.SupportsRemoteControl !== false && session.DeviceId);
+        if (!targets.length) throw new Error('No Jellyfin players are connected right now.');
+      } else {
+        targets = [await this.requireSessionForDevice(args.device)];
+      }
+      await Promise.all(targets.map(session => this.jellyfin(
+        `/Sessions/${encodeURIComponent(session.Id)}/Message`, { method: 'POST', body },
+      )));
+    }, { includeAll: true });
+
+    const playstate = command => async (args) => {
+      const session = await this.requireSessionForDevice(args.device);
+      await this.sendPlaystateCommand(session.Id, command);
+    };
+    deviceCard('stop_playback', playstate('Stop'));
+    deviceCard('next_track', playstate('NextTrack'));
+    deviceCard('previous_track', playstate('PreviousTrack'));
+
+    deviceCard('set_volume', async (args) => {
+      const volume = Math.max(0, Math.min(100, Math.round(Number(args.volume) * 100)));
+      const session = await this.requireSessionForDevice(args.device);
+      await this.sendGeneralCommand(session.Id, 'SetVolume', { Volume: String(volume) });
+    });
+
+    deviceCard('mute_player', async (args) => {
+      const command = ['Mute', 'Unmute', 'ToggleMute'].includes(args.mute) ? args.mute : 'ToggleMute';
+      const session = await this.requireSessionForDevice(args.device);
+      await this.sendGeneralCommand(session.Id, command);
+    });
+
+    const playCard = deviceCard('play_item', async (args) => {
+      if (!args.item || !args.item.id) throw new Error('Choose something to play in the card.');
+      const mode = ['PlayNow', 'PlayShuffle', 'PlayInstantMix'].includes(args.mode) ? args.mode : 'PlayNow';
+      const session = await this.requireSessionForDevice(args.device);
+      const params = new URLSearchParams({ playCommand: mode, itemIds: args.item.id });
+      await this.jellyfin(`/Sessions/${encodeURIComponent(session.Id)}/Playing?${params}`, { method: 'POST' });
+    });
+    this.registerAutocomplete(playCard, 'item', query => this.getItemChoices(query));
+  }
+
+  // --- Widget settings ---
+
+  async getLibraryChoices(query) {
+    const response = await this.jellyfin('/Library/VirtualFolders');
+    const folders = await response.json();
+    const choices = (folders || [])
+      .filter(folder => folder.ItemId)
+      .map(folder => ({ name: folder.Name, description: folder.CollectionType || '', id: folder.ItemId }));
+    return [{ name: 'All libraries', id: '' }, ...this.filterChoices(choices, query)];
+  }
+
+  registerWidgetSettings() {
+    // Widget setting autocomplete is newer than widgets themselves, so don't let a missing API stop the app.
+    try {
+      if (!this.homey.dashboards || typeof this.homey.dashboards.getWidget !== 'function') return;
+      const listener = fn => async (query) => {
+        try {
+          return await fn(query);
+        } catch (error) {
+          this.error('Widget setting autocomplete failed:', error.message);
+          return [];
+        }
+      };
+      this.homey.dashboards.getWidget('jellyfin_widget')
+        .registerSettingAutocompleteListener('library', listener(query => this.getLibraryChoices(query)));
+      this.homey.dashboards.getWidget('jellyfin_now_playing')
+        .registerSettingAutocompleteListener('user', listener(async (query) => [
+          { name: 'Everyone', id: '' },
+          ...await this.getUserChoices(query),
+        ]));
+    } catch (error) {
+      this.error('Could not register widget settings:', error.message);
+    }
   }
 
   // --- Playback state (for pause/resume triggers) ---

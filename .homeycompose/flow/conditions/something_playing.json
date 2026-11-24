@@ -1,0 +1,47 @@
+{
+  "id": "something_playing",
+  "title": {
+    "en": "Something !{{is|isn't}} playing on Jellyfin"
+  },
+  "titleFormatted": {
+    "en": "[[mediaType]] !{{is|isn't}} playing on Jellyfin"
+  },
+  "hint": {
+    "en": "Checks whether any Jellyfin player is playing right now. Paused players don't count."
+  },
+  "args": [
+    {
+      "name": "mediaType",
+      "type": "dropdown",
+      "title": {
+        "en": "What"
+      },
+      "values": [
+        {
+          "id": "any",
+          "title": {
+            "en": "Something"
+          }
+        },
+        {
+          "id": "Movie",
+          "title": {
+            "en": "A movie"
+          }
+        },
+        {
+          "id": "Episode",
+          "title": {
+            "en": "An episode"
+          }
+        },
+        {
+          "id": "Audio",
+          "title": {
+            "en": "Music"
+          }
+        }
+      ]
+    }
+  ]
+}

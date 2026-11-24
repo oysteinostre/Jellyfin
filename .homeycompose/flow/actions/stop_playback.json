@@ -1,0 +1,21 @@
+{
+  "id": "stop_playback",
+  "title": {
+    "en": "Stop playback on a Jellyfin player"
+  },
+  "titleFormatted": {
+    "en": "Stop playback on [[device]]"
+  },
+  "args": [
+    {
+      "name": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Device"
+      },
+      "placeholder": {
+        "en": "Choose a Jellyfin player"
+      }
+    }
+  ]
+}

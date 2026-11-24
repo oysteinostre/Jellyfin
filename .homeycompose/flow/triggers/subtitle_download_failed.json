@@ -1,0 +1,31 @@
+{
+  "id": "subtitle_download_failed",
+  "title": {
+    "en": "Jellyfin couldn't download subtitles"
+  },
+  "hint": {
+    "en": "Needs \"Subtitle Download Failure\" ticked in the Jellyfin Webhook plugin."
+  },
+  "tokens": [
+    {
+      "name": "mediaTitle",
+      "type": "string",
+      "title": {
+        "en": "Media Title"
+      },
+      "example": {
+        "en": "Fight Club"
+      }
+    },
+    {
+      "name": "itemType",
+      "type": "string",
+      "title": {
+        "en": "Item Type"
+      },
+      "example": {
+        "en": "Movie"
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "next_track",
+  "title": {
+    "en": "Skip to the next item on a Jellyfin player"
+  },
+  "titleFormatted": {
+    "en": "Skip to the next item on [[device]]"
+  },
+  "hint": {
+    "en": "Skips to the next track or episode in the player's queue."
+  },
+  "args": [
+    {
+      "name": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Device"
+      },
+      "placeholder": {
+        "en": "Choose a Jellyfin player"
+      }
+    }
+  ]
+}

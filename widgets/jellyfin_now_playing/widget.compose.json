@@ -2,7 +2,18 @@
   "name": {
     "en": "Jellyfin Now Playing"
   },
-  "settings": [],
+  "settings": [
+    {
+      "id": "user",
+      "type": "autocomplete",
+      "title": {
+        "en": "Show playback for"
+      },
+      "hint": {
+        "en": "Leave empty to show everyone."
+      }
+    }
+  ],
   "transparent": true,
   "height": 142,
   "api": {

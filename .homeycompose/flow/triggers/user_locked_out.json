@@ -1,0 +1,21 @@
+{
+  "id": "user_locked_out",
+  "title": {
+    "en": "A Jellyfin user was locked out"
+  },
+  "hint": {
+    "en": "Triggers when a user is locked out after too many failed logins. Needs \"User Locked Out\" ticked in the Jellyfin Webhook plugin."
+  },
+  "tokens": [
+    {
+      "name": "userName",
+      "type": "string",
+      "title": {
+        "en": "User Name"
+      },
+      "example": {
+        "en": "bernard"
+      }
+    }
+  ]
+}

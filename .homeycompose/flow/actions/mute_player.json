@@ -1,0 +1,51 @@
+{
+  "id": "mute_player",
+  "title": {
+    "en": "Mute or unmute a Jellyfin player"
+  },
+  "titleFormatted": {
+    "en": "[[mute]] [[device]]"
+  },
+  "hint": {
+    "en": "Only works on players that let Jellyfin control their volume."
+  },
+  "args": [
+    {
+      "name": "mute",
+      "type": "dropdown",
+      "title": {
+        "en": "Mute or unmute"
+      },
+      "values": [
+        {
+          "id": "Mute",
+          "title": {
+            "en": "Mute"
+          }
+        },
+        {
+          "id": "Unmute",
+          "title": {
+            "en": "Unmute"
+          }
+        },
+        {
+          "id": "ToggleMute",
+          "title": {
+            "en": "Toggle mute on"
+          }
+        }
+      ]
+    },
+    {
+      "name": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Device"
+      },
+      "placeholder": {
+        "en": "Choose a Jellyfin player"
+      }
+    }
+  ]
+}

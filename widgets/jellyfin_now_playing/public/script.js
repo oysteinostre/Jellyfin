@@ -136,7 +136,7 @@ function onHomeyReady(Homey) {
       return;
     }
     if (!data.sessions.length) {
-      showEmpty('Nothing is playing right now.');
+      showEmpty(data.filtered ? 'Nothing is playing for this user right now.' : 'Nothing is playing right now.');
       return;
     }
     sessions = data.sessions;
@@ -147,8 +147,16 @@ function onHomeyReady(Homey) {
     resize();
   }
 
+  // Passes the "Show playback for" setting to the widget API.
+  function settingsQuery() {
+    const settings = (typeof Homey.getSettings === 'function' && Homey.getSettings()) || {};
+    const user = settings.user;
+    const userId = user && (user.id || (user.data && user.data.id));
+    return userId ? `?userId=${encodeURIComponent(userId)}` : '';
+  }
+
   function refresh() {
-    Homey.api('GET', '/now-playing', null)
+    Homey.api('GET', `/now-playing${settingsQuery()}`, null)
       .then(render)
       .catch(err => showEmpty((err && err.message) || 'Could not reach Jellyfin.', true));
   }

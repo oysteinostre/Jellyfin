@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.jellyfin.server",
-  "version": "1.2.2",
+  "version": "1.3.0",
   "compatibility": ">=12.1.0",
   "sdk": 3,
   "brandColor": "#007ca6",
@@ -41,6 +41,57 @@
   },
   "flow": {
     "triggers": [
+      {
+        "id": "login_failed",
+        "title": {
+          "en": "Someone failed to log in to Jellyfin"
+        },
+        "hint": {
+          "en": "Needs \"Authentication Failure\" ticked in the Jellyfin Webhook plugin."
+        },
+        "tokens": [
+          {
+            "name": "userName",
+            "type": "string",
+            "title": {
+              "en": "User Name"
+            },
+            "example": {
+              "en": "bernard"
+            }
+          },
+          {
+            "name": "deviceName",
+            "type": "string",
+            "title": {
+              "en": "Device Name"
+            },
+            "example": {
+              "en": "iPhone"
+            }
+          },
+          {
+            "name": "client",
+            "type": "string",
+            "title": {
+              "en": "App"
+            },
+            "example": {
+              "en": "Jellyfin Mobile (iOS)"
+            }
+          },
+          {
+            "name": "ipAddress",
+            "type": "string",
+            "title": {
+              "en": "IP Address"
+            },
+            "example": {
+              "en": "192.168.1.50"
+            }
+          }
+        ]
+      },
       {
         "title": {
           "en": "New media has been added"
@@ -341,9 +392,284 @@
           }
         ],
         "id": "plugin_updated_or_installed"
+      },
+      {
+        "id": "restart_needed",
+        "title": {
+          "en": "The Jellyfin server needs a restart"
+        },
+        "hint": {
+          "en": "Triggers when Jellyfin asks for a restart, for example after a plugin update. Needs \"Pending Restart\" ticked in the Jellyfin Webhook plugin."
+        },
+        "tokens": []
+      },
+      {
+        "id": "subtitle_download_failed",
+        "title": {
+          "en": "Jellyfin couldn't download subtitles"
+        },
+        "hint": {
+          "en": "Needs \"Subtitle Download Failure\" ticked in the Jellyfin Webhook plugin."
+        },
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string",
+            "title": {
+              "en": "Media Title"
+            },
+            "example": {
+              "en": "Fight Club"
+            }
+          },
+          {
+            "name": "itemType",
+            "type": "string",
+            "title": {
+              "en": "Item Type"
+            },
+            "example": {
+              "en": "Movie"
+            }
+          }
+        ]
+      },
+      {
+        "id": "task_completed",
+        "title": {
+          "en": "A Jellyfin server task finished"
+        },
+        "hint": {
+          "en": "Triggers when a scheduled task, such as a library scan, finishes. Needs \"Task Completed\" ticked in the Jellyfin Webhook plugin."
+        },
+        "tokens": [
+          {
+            "name": "taskName",
+            "type": "string",
+            "title": {
+              "en": "Task Name"
+            },
+            "example": {
+              "en": "Scan Media Library"
+            }
+          },
+          {
+            "name": "status",
+            "type": "string",
+            "title": {
+              "en": "Status"
+            },
+            "example": {
+              "en": "Completed"
+            }
+          },
+          {
+            "name": "errorMessage",
+            "type": "string",
+            "title": {
+              "en": "Error Message"
+            },
+            "example": {
+              "en": ""
+            }
+          }
+        ]
+      },
+      {
+        "id": "user_locked_out",
+        "title": {
+          "en": "A Jellyfin user was locked out"
+        },
+        "hint": {
+          "en": "Triggers when a user is locked out after too many failed logins. Needs \"User Locked Out\" ticked in the Jellyfin Webhook plugin."
+        },
+        "tokens": [
+          {
+            "name": "userName",
+            "type": "string",
+            "title": {
+              "en": "User Name"
+            },
+            "example": {
+              "en": "bernard"
+            }
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "device_is_paused",
+        "title": {
+          "en": "A Jellyfin player !{{is|isn't}} paused"
+        },
+        "titleFormatted": {
+          "en": "[[device]] !{{is|isn't}} paused"
+        },
+        "hint": {
+          "en": "Checks whether this player has something paused right now."
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device"
+            },
+            "placeholder": {
+              "en": "Choose a Jellyfin player"
+            }
+          }
+        ]
+      },
+      {
+        "id": "something_playing",
+        "title": {
+          "en": "Something !{{is|isn't}} playing on Jellyfin"
+        },
+        "titleFormatted": {
+          "en": "[[mediaType]] !{{is|isn't}} playing on Jellyfin"
+        },
+        "hint": {
+          "en": "Checks whether any Jellyfin player is playing right now. Paused players don't count."
+        },
+        "args": [
+          {
+            "name": "mediaType",
+            "type": "dropdown",
+            "title": {
+              "en": "What"
+            },
+            "values": [
+              {
+                "id": "any",
+                "title": {
+                  "en": "Something"
+                }
+              },
+              {
+                "id": "Movie",
+                "title": {
+                  "en": "A movie"
+                }
+              },
+              {
+                "id": "Episode",
+                "title": {
+                  "en": "An episode"
+                }
+              },
+              {
+                "id": "Audio",
+                "title": {
+                  "en": "Music"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "user_is_playing",
+        "title": {
+          "en": "A user !{{is|isn't}} playing something on Jellyfin"
+        },
+        "titleFormatted": {
+          "en": "[[user]] !{{is|isn't}} playing something on Jellyfin"
+        },
+        "hint": {
+          "en": "Checks whether this Jellyfin user is playing something on any player right now. Paused players don't count."
+        },
+        "args": [
+          {
+            "name": "user",
+            "type": "autocomplete",
+            "title": {
+              "en": "User"
+            },
+            "placeholder": {
+              "en": "Choose a Jellyfin user"
+            }
+          }
+        ]
       }
     ],
     "actions": [
+      {
+        "id": "mute_player",
+        "title": {
+          "en": "Mute or unmute a Jellyfin player"
+        },
+        "titleFormatted": {
+          "en": "[[mute]] [[device]]"
+        },
+        "hint": {
+          "en": "Only works on players that let Jellyfin control their volume."
+        },
+        "args": [
+          {
+            "name": "mute",
+            "type": "dropdown",
+            "title": {
+              "en": "Mute or unmute"
+            },
+            "values": [
+              {
+                "id": "Mute",
+                "title": {
+                  "en": "Mute"
+                }
+              },
+              {
+                "id": "Unmute",
+                "title": {
+                  "en": "Unmute"
+                }
+              },
+              {
+                "id": "ToggleMute",
+                "title": {
+                  "en": "Toggle mute on"
+                }
+              }
+            ]
+          },
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device"
+            },
+            "placeholder": {
+              "en": "Choose a Jellyfin player"
+            }
+          }
+        ]
+      },
+      {
+        "id": "next_track",
+        "title": {
+          "en": "Skip to the next item on a Jellyfin player"
+        },
+        "titleFormatted": {
+          "en": "Skip to the next item on [[device]]"
+        },
+        "hint": {
+          "en": "Skips to the next track or episode in the player's queue."
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device"
+            },
+            "placeholder": {
+              "en": "Choose a Jellyfin player"
+            }
+          }
+        ]
+      },
       {
         "id": "pause_playback",
         "title": {
@@ -374,6 +700,91 @@
             },
             "placeholder": {
               "en": "Enter the Jellyfin device name"
+            }
+          }
+        ]
+      },
+      {
+        "id": "play_item",
+        "title": {
+          "en": "Play something on a Jellyfin player"
+        },
+        "titleFormatted": {
+          "en": "[[mode]] [[item]] on [[device]]"
+        },
+        "hint": {
+          "en": "Starts a movie, episode, series, album, artist or playlist on a player. The Jellyfin app must be open on that player."
+        },
+        "args": [
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "title": {
+              "en": "How"
+            },
+            "values": [
+              {
+                "id": "PlayNow",
+                "title": {
+                  "en": "Play"
+                }
+              },
+              {
+                "id": "PlayShuffle",
+                "title": {
+                  "en": "Shuffle"
+                }
+              },
+              {
+                "id": "PlayInstantMix",
+                "title": {
+                  "en": "Play an Instant Mix of"
+                }
+              }
+            ]
+          },
+          {
+            "name": "item",
+            "type": "autocomplete",
+            "title": {
+              "en": "What"
+            },
+            "placeholder": {
+              "en": "Search your Jellyfin library"
+            }
+          },
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device"
+            },
+            "placeholder": {
+              "en": "Choose a Jellyfin player"
+            }
+          }
+        ]
+      },
+      {
+        "id": "previous_track",
+        "title": {
+          "en": "Go back to the previous item on a Jellyfin player"
+        },
+        "titleFormatted": {
+          "en": "Go back to the previous item on [[device]]"
+        },
+        "hint": {
+          "en": "Goes back to the previous track or episode in the player's queue."
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device"
+            },
+            "placeholder": {
+              "en": "Choose a Jellyfin player"
             }
           }
         ]
@@ -446,6 +857,90 @@
         ]
       },
       {
+        "id": "set_volume",
+        "title": {
+          "en": "Set the volume on a Jellyfin player"
+        },
+        "titleFormatted": {
+          "en": "Set the volume on [[device]] to [[volume]]"
+        },
+        "hint": {
+          "en": "Only works on players that let Jellyfin control their volume, such as the web app and some TV apps."
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device"
+            },
+            "placeholder": {
+              "en": "Choose a Jellyfin player"
+            }
+          },
+          {
+            "name": "volume",
+            "type": "range",
+            "title": {
+              "en": "Volume"
+            },
+            "min": 0,
+            "max": 1,
+            "step": 0.01,
+            "label": "%",
+            "labelMultiplier": 100,
+            "labelDecimals": 0
+          }
+        ]
+      },
+      {
+        "id": "show_message",
+        "title": {
+          "en": "Show a message on a Jellyfin screen"
+        },
+        "titleFormatted": {
+          "en": "Show [[text]] on [[device]] for [[seconds]] seconds"
+        },
+        "hint": {
+          "en": "Shows a pop-up message on a Jellyfin player, for example on your TV. The Jellyfin app must be open on that player."
+        },
+        "args": [
+          {
+            "name": "text",
+            "type": "text",
+            "title": {
+              "en": "Message"
+            },
+            "placeholder": {
+              "en": "Someone is at the door"
+            }
+          },
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device"
+            },
+            "placeholder": {
+              "en": "Choose a player, or all players"
+            }
+          },
+          {
+            "name": "seconds",
+            "type": "number",
+            "title": {
+              "en": "Seconds"
+            },
+            "min": 1,
+            "max": 300,
+            "step": 1,
+            "placeholder": {
+              "en": "10"
+            }
+          }
+        ]
+      },
+      {
         "id": "start_jellyfin_server_task",
         "title": {
           "en": "Start Jellyfin server task"
@@ -465,6 +960,27 @@
         "titleFormatted": {
           "en": "Start Jellyfin server task [[jellyfin_task]]"
         }
+      },
+      {
+        "id": "stop_playback",
+        "title": {
+          "en": "Stop playback on a Jellyfin player"
+        },
+        "titleFormatted": {
+          "en": "Stop playback on [[device]]"
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete",
+            "title": {
+              "en": "Device"
+            },
+            "placeholder": {
+              "en": "Choose a Jellyfin player"
+            }
+          }
+        ]
       }
     ]
   },
@@ -473,7 +989,18 @@
       "name": {
         "en": "Jellyfin Now Playing"
       },
-      "settings": [],
+      "settings": [
+        {
+          "id": "user",
+          "type": "autocomplete",
+          "title": {
+            "en": "Show playback for"
+          },
+          "hint": {
+            "en": "Leave empty to show everyone."
+          }
+        }
+      ],
       "transparent": true,
       "height": 142,
       "api": {
@@ -488,7 +1015,68 @@
       "name": {
         "en": "Jellyfin Recently Added"
       },
-      "settings": [],
+      "settings": [
+        {
+          "id": "mediaType",
+          "type": "dropdown",
+          "title": {
+            "en": "Show"
+          },
+          "value": "Movie",
+          "values": [
+            {
+              "id": "Movie",
+              "title": {
+                "en": "Movies"
+              }
+            },
+            {
+              "id": "Series",
+              "title": {
+                "en": "TV shows"
+              }
+            },
+            {
+              "id": "Episode",
+              "title": {
+                "en": "Episodes"
+              }
+            },
+            {
+              "id": "MusicAlbum",
+              "title": {
+                "en": "Albums"
+              }
+            },
+            {
+              "id": "all",
+              "title": {
+                "en": "Everything"
+              }
+            }
+          ]
+        },
+        {
+          "id": "library",
+          "type": "autocomplete",
+          "title": {
+            "en": "Library"
+          },
+          "hint": {
+            "en": "Leave empty to show all libraries."
+          }
+        },
+        {
+          "id": "count",
+          "type": "number",
+          "title": {
+            "en": "How many"
+          },
+          "value": 5,
+          "min": 1,
+          "max": 20
+        }
+      ],
       "transparent": false,
       "reload": false,
       "api": {

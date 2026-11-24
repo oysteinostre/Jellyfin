@@ -26,7 +26,11 @@ function makeHomey(settings = {}) {
       autocomplete: null,
       triggered: [],
       registerRunListener(fn) { this.run = fn; return this; },
-      getArgument() { const self = this; return { registerAutocompleteListener(fn) { self.autocomplete = fn; } }; },
+      autocompletes: {},
+      getArgument(name) {
+        const self = this;
+        return { registerAutocompleteListener(fn) { self.autocomplete = fn; self.autocompletes[name] = fn; } };
+      },
       async trigger(tokens) { this.triggered.push(tokens); },
     };
     return cards[id];
@@ -34,7 +38,16 @@ function makeHomey(settings = {}) {
   const store = { ...settings };
   return {
     cards,
-    flow: { getTriggerCard: card, getActionCard: card },
+    flow: { getTriggerCard: card, getActionCard: card, getConditionCard: card },
+    widgets: {},
+    dashboards: {
+      getWidget(id) {
+        const listeners = {};
+        this.widgets = this.widgets || {};
+        this.widgets[id] = listeners;
+        return { registerSettingAutocompleteListener(setting, fn) { listeners[setting] = fn; } };
+      },
+    },
     settings: { get: (k) => store[k], set: (k, v) => { store[k] = v; } },
     cloud: { getHomeyId: async () => 'abc123' },
     images: {
@@ -62,7 +75,7 @@ function makeHomey(settings = {}) {
 function makeFetch(routes) {
   const calls = [];
   const fetchImpl = async (url, opts = {}) => {
-    calls.push({ url, method: opts.method || 'GET', headers: opts.headers || {} });
+    calls.push({ url, method: opts.method || 'GET', headers: opts.headers || {}, body: opts.body ? JSON.parse(opts.body) : undefined });
     const key = `${opts.method || 'GET'} ${new URL(url).pathname}`;
     const r = routes[key] || { status: 404 };
     const { Readable } = require('stream');
@@ -318,4 +331,187 @@ test('now playing widget lists active sessions with progress and poster', async 
 test('now playing widget reports when the app is not configured', async () => {
   await start({});
   assert.deepEqual(await nowPlayingApi.getNowPlaying({ homey }), { configured: false, sessions: [] });
+});
+
+// --- 1.3.0: conditions, player actions, new triggers, widget settings ---
+
+const liveSessions = [
+  { Id: 's1', UserId: 'u-anna', UserName: 'anna', DeviceId: 'd-tv', DeviceName: 'TV', Client: 'Android TV',
+    NowPlayingItem: { Name: 'Film', Type: 'Movie' }, PlayState: { IsPaused: false } },
+  { Id: 's2', UserId: 'u-bob', UserName: 'bob', DeviceId: 'd-phone', DeviceName: 'Phone', Client: 'iOS',
+    NowPlayingItem: { Name: 'Song', Type: 'Audio' }, PlayState: { IsPaused: true } },
+  { Id: 's3', UserId: 'u-carl', UserName: 'carl', DeviceId: 'd-web', DeviceName: 'Web', Client: 'Web' },
+];
+
+test('"something is playing" ignores paused players and can filter by type', async () => {
+  await start(undefined, { 'GET /Sessions': { status: 200, body: liveSessions } });
+  const run = homey.cards.something_playing.run;
+  assert.equal(await run({ mediaType: 'any' }), true);
+  assert.equal(await run({ mediaType: 'Movie' }), true);
+  assert.equal(await run({ mediaType: 'Audio' }), false); // bob's song is paused
+  assert.equal(await run({ mediaType: 'Episode' }), false);
+});
+
+test('"user is playing" and "player is paused" match on ids, with names as fallback', async () => {
+  await start(undefined, { 'GET /Sessions': { status: 200, body: liveSessions } });
+  assert.equal(await homey.cards.user_is_playing.run({ user: { id: 'u-anna', name: 'anna' } }), true);
+  assert.equal(await homey.cards.user_is_playing.run({ user: { id: 'u-bob', name: 'bob' } }), false);
+  assert.equal(await homey.cards.user_is_playing.run({ user: { name: 'anna' } }), true);
+  assert.equal(await homey.cards.device_is_paused.run({ device: { id: 'd-phone', name: 'Phone' } }), true);
+  assert.equal(await homey.cards.device_is_paused.run({ device: { id: 'd-tv', name: 'TV' } }), false);
+  assert.equal(await homey.cards.device_is_paused.run({ device: { id: 'd-web', name: 'Web' } }), false);
+});
+
+test('show message posts header, text and timeout to the chosen player', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Sessions': { status: 200, body: liveSessions },
+    'POST /Sessions/s1/Message': { status: 204 },
+  });
+  await homey.cards.show_message.run({ text: 'Someone is at the door', device: { id: 'd-tv', name: 'TV' }, seconds: 8 });
+  const post = calls.find(c => c.method === 'POST');
+  assert.equal(new URL(post.url).pathname, '/Sessions/s1/Message');
+  assert.deepEqual(post.body, { Header: 'Homey', Text: 'Someone is at the door', TimeoutMs: 8000 });
+  assert.equal(post.headers['Content-Type'], 'application/json');
+});
+
+test('show message can go to all connected players', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Sessions': { status: 200, body: liveSessions },
+    'POST /Sessions/s1/Message': { status: 204 },
+    'POST /Sessions/s2/Message': { status: 204 },
+    'POST /Sessions/s3/Message': { status: 204 },
+  });
+  await homey.cards.show_message.run({ text: 'Dinner', device: { id: '__all__', name: 'All connected players' }, seconds: 5 });
+  assert.equal(calls.filter(c => c.method === 'POST').length, 3);
+});
+
+test('player actions explain when the player is not connected', async () => {
+  await start(undefined, { 'GET /Sessions': { status: 200, body: liveSessions } });
+  await assert.rejects(homey.cards.stop_playback.run({ device: { id: 'd-gone', name: 'Bedroom TV' } }),
+    /Bedroom TV isn't connected to Jellyfin right now/);
+});
+
+test('stop, next and previous send the matching playstate command', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Sessions': { status: 200, body: liveSessions },
+    'POST /Sessions/s2/Playing/Stop': { status: 204 },
+    'POST /Sessions/s2/Playing/NextTrack': { status: 204 },
+    'POST /Sessions/s2/Playing/PreviousTrack': { status: 204 },
+  });
+  const device = { id: 'd-phone', name: 'Phone' };
+  await homey.cards.stop_playback.run({ device });
+  await homey.cards.next_track.run({ device });
+  await homey.cards.previous_track.run({ device });
+  assert.deepEqual(calls.filter(c => c.method === 'POST').map(c => new URL(c.url).pathname),
+    ['/Sessions/s2/Playing/Stop', '/Sessions/s2/Playing/NextTrack', '/Sessions/s2/Playing/PreviousTrack']);
+});
+
+test('volume and mute use general commands', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Sessions': { status: 200, body: liveSessions },
+    'POST /Sessions/s1/Command': { status: 204 },
+  });
+  await homey.cards.set_volume.run({ device: { id: 'd-tv', name: 'TV' }, volume: 0.35 });
+  await homey.cards.mute_player.run({ device: { id: 'd-tv', name: 'TV' }, mute: 'Mute' });
+  const posts = calls.filter(c => c.method === 'POST');
+  assert.deepEqual(posts[0].body, { Name: 'SetVolume', Arguments: { Volume: '35' } });
+  assert.deepEqual(posts[1].body, { Name: 'Mute' });
+});
+
+test('play item sends the play command and item id to the player', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Sessions': { status: 200, body: liveSessions },
+    'POST /Sessions/s3/Playing': { status: 204 },
+  });
+  await homey.cards.play_item.run({ mode: 'PlayShuffle', item: { id: 'item42', name: 'Party' }, device: { id: 'd-web', name: 'Web' } });
+  const post = new URL(calls.find(c => c.method === 'POST').url);
+  assert.equal(post.pathname, '/Sessions/s3/Playing');
+  assert.equal(post.searchParams.get('playCommand'), 'PlayShuffle');
+  assert.equal(post.searchParams.get('itemIds'), 'item42');
+});
+
+test('autocomplete lists connected and remembered players, users and search results', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Sessions': { status: 200, body: liveSessions },
+    'GET /Devices': { status: 200, body: { Items: [
+      { Id: 'd-tv', Name: 'TV', AppName: 'Android TV' },
+      { Id: 'd-old', Name: 'Bedroom TV', AppName: 'Jellyfin Web', LastUserName: 'anna' }] } },
+    'GET /Users': { status: 200, body: [{ Id: 'u-anna', Name: 'anna' }, { Id: 'u-bob', Name: 'bob' }] },
+    'GET /Items': { status: 200, body: { Items: [{ Id: 'm1', Name: 'Inception', Type: 'Movie', ProductionYear: 2010 }] } },
+  });
+  const devices = await homey.cards.stop_playback.autocompletes.device('');
+  assert.deepEqual(devices.map(d => d.id), ['d-tv', 'd-phone', 'd-web', 'd-old']);
+  const forMessage = await homey.cards.show_message.autocompletes.device('');
+  assert.equal(forMessage[0].id, '__all__');
+  assert.deepEqual((await homey.cards.device_is_paused.autocompletes.device('bed')).map(d => d.id), ['d-old']);
+  assert.deepEqual(await homey.cards.user_is_playing.autocompletes.user('bo'), [{ name: 'bob', id: 'u-bob' }]);
+  const items = await homey.cards.play_item.autocompletes.item('incep');
+  assert.deepEqual(items, [{ name: 'Inception', description: 'Movie · 2010', id: 'm1' }]);
+  const search = new URL(calls.filter(c => c.url.includes('/Items')).pop().url);
+  assert.equal(search.searchParams.get('searchTerm'), 'incep');
+});
+
+test('autocomplete returns an empty list instead of failing when Jellyfin is down', async () => {
+  await start(undefined, {});
+  assert.deepEqual(await homey.cards.user_is_playing.autocompletes.user(''), []);
+});
+
+test('new webhook triggers pass their tokens', async () => {
+  await start();
+  const post = body => api.postJellyfinWebhook({ homey, body, query: {} });
+  await post({ NotificationType: 'TaskCompleted', TaskName: 'Scan Media Library', ResultStatus: 'Completed' });
+  await post({ NotificationType: 'AuthenticationFailure', Username: 'eve', DeviceName: 'Laptop', App: 'Jellyfin Web', RemoteEndPoint: '10.0.0.9' });
+  await post({ NotificationType: 'UserLockedOut', NotificationUsername: 'eve' });
+  await post({ NotificationType: 'PendingRestart' });
+  await post({ NotificationType: 'SubtitleDownloadFailure', Name: 'Pilot', SeriesName: 'Lost', ItemType: 'Episode' });
+  assert.deepEqual(homey.cards.task_completed.triggered, [{ taskName: 'Scan Media Library', status: 'Completed', errorMessage: '' }]);
+  assert.deepEqual(homey.cards.login_failed.triggered, [{ userName: 'eve', deviceName: 'Laptop', client: 'Jellyfin Web', ipAddress: '10.0.0.9' }]);
+  assert.deepEqual(homey.cards.user_locked_out.triggered, [{ userName: 'eve' }]);
+  assert.equal(homey.cards.restart_needed.triggered.length, 1);
+  assert.deepEqual(homey.cards.subtitle_download_failed.triggered, [{ mediaTitle: 'Lost - Pilot', itemType: 'Episode' }]);
+});
+
+const recentApi = require('../widgets/jellyfin_widget/api.js');
+
+test('recently added widget keeps the old defaults when it has no settings', async () => {
+  const { calls } = await start(undefined, { 'GET /Items': { status: 200, body: { Items: [] } } });
+  await recentApi.getRecentItems({ homey, query: {} });
+  const url = new URL(calls[0].url);
+  assert.equal(url.searchParams.get('IncludeItemTypes'), 'Movie');
+  assert.equal(url.searchParams.get('Limit'), '5');
+  assert.equal(url.searchParams.get('ParentId'), null);
+});
+
+test('recently added widget uses type, library and count settings', async () => {
+  const { calls } = await start(undefined, {
+    'GET /Items': { status: 200, body: { Items: [{ Id: 'e1', Type: 'Episode', Name: 'Pilot', SeriesName: 'Lost', SeriesId: 'ser1' }] } },
+    'GET /Items/ser1/Images/Primary': { status: 200, bytes: 'img', contentType: 'image/jpeg' },
+  });
+  const lib = '0123456789abcdef0123456789abcdef';
+  const items = await recentApi.getRecentItems({ homey, query: { mediaType: 'Episode', count: '12', library: lib } });
+  const url = new URL(calls[0].url);
+  assert.equal(url.searchParams.get('IncludeItemTypes'), 'Episode');
+  assert.equal(url.searchParams.get('Limit'), '12');
+  assert.equal(url.searchParams.get('ParentId'), lib);
+  assert.equal(items[0].title, 'Lost - Pilot');
+  assert.ok(items[0].imageUrl.startsWith('data:image/jpeg;base64,'));
+  assert.equal(recentApi._readOptions({ library: '../etc' }).library, null);
+});
+
+test('now playing widget can follow a single user', async () => {
+  await start(undefined, { 'GET /Sessions': { status: 200, body: liveSessions } });
+  const res = await nowPlayingApi.getNowPlaying({ homey, query: { userId: 'u-bob' } });
+  assert.equal(res.filtered, true);
+  assert.deepEqual(res.sessions.map(s => s.userName), ['bob']);
+});
+
+test('widget setting autocompletes list libraries and users', async () => {
+  await start(undefined, {
+    'GET /Library/VirtualFolders': { status: 200, body: [{ Name: 'Movies', ItemId: 'lib1', CollectionType: 'movies' }] },
+    'GET /Users': { status: 200, body: [{ Id: 'u-anna', Name: 'anna' }] },
+  });
+  const libs = await homey.dashboards.widgets.jellyfin_widget.library('');
+  assert.deepEqual(libs.map(l => l.id), ['', 'lib1']);
+  const users = await homey.dashboards.widgets.jellyfin_now_playing.user('');
+  assert.deepEqual(users.map(u => u.name), ['Everyone', 'anna']);
 });

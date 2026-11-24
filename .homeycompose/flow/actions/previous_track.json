@@ -1,0 +1,24 @@
+{
+  "id": "previous_track",
+  "title": {
+    "en": "Go back to the previous item on a Jellyfin player"
+  },
+  "titleFormatted": {
+    "en": "Go back to the previous item on [[device]]"
+  },
+  "hint": {
+    "en": "Goes back to the previous track or episode in the player's queue."
+  },
+  "args": [
+    {
+      "name": "device",
+      "type": "autocomplete",
+      "title": {
+        "en": "Device"
+      },
+      "placeholder": {
+        "en": "Choose a Jellyfin player"
+      }
+    }
+  ]
+}

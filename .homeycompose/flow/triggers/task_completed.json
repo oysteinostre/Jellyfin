@@ -1,0 +1,41 @@
+{
+  "id": "task_completed",
+  "title": {
+    "en": "A Jellyfin server task finished"
+  },
+  "hint": {
+    "en": "Triggers when a scheduled task, such as a library scan, finishes. Needs \"Task Completed\" ticked in the Jellyfin Webhook plugin."
+  },
+  "tokens": [
+    {
+      "name": "taskName",
+      "type": "string",
+      "title": {
+        "en": "Task Name"
+      },
+      "example": {
+        "en": "Scan Media Library"
+      }
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "title": {
+        "en": "Status"
+      },
+      "example": {
+        "en": "Completed"
+      }
+    },
+    {
+      "name": "errorMessage",
+      "type": "string",
+      "title": {
+        "en": "Error Message"
+      },
+      "example": {
+        "en": ""
+      }
+    }
+  ]
+}
