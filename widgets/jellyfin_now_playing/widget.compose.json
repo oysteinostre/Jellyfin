@@ -1,0 +1,14 @@
+{
+  "name": {
+    "en": "Jellyfin Now Playing"
+  },
+  "settings": [],
+  "transparent": false,
+  "height": 120,
+  "api": {
+    "getNowPlaying": {
+      "method": "GET",
+      "path": "/now-playing"
+    }
+  }
+}

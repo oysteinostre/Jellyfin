@@ -1,6 +1,8 @@
 'use strict';
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const Homey = require('homey');
 const { jellyfinRequest, JellyfinApiClient } = require('./lib/jellyfin');
 
@@ -11,10 +13,13 @@ class MediaFlowTriggerApp extends Homey.App {
   mediaAddedTrigger = null;
   mediaStoppedTrigger = null;
   mediaRemovedTrigger = null;
+  mediaPausedTrigger = null;
+  mediaResumedTrigger = null;
   pluginUpdatedOrInstalledTrigger = null;
 
   // --- App State ---
   jellyfinWebhookUrl = null;
+  playbackStates = new Map();
 
   /**
    * onInit is called when the app is initialized.
@@ -40,6 +45,9 @@ class MediaFlowTriggerApp extends Homey.App {
 
       this.pluginUpdatedOrInstalledTrigger = this.homey.flow.getTriggerCard('plugin_updated_or_installed');
       this.log('plugin_updated_or_installed trigger initialized');
+
+      this.mediaPausedTrigger = this.homey.flow.getTriggerCard('media_paused');
+      this.mediaResumedTrigger = this.homey.flow.getTriggerCard('media_resumed');
 
       // Verify all triggers are properly initialized
       if (!this.mediaAddedTrigger) {
@@ -252,6 +260,87 @@ class MediaFlowTriggerApp extends Homey.App {
         throw error;
       }
     });
+  }
+
+  // --- Playback state (for pause/resume triggers) ---
+
+  static PLAYBACK_STATE_TTL_MS = 6 * 60 * 60 * 1000;
+
+  playbackKey(payload) {
+    return payload.DeviceId || `${payload.NotificationUsername || ''}|${payload.DeviceName || ''}`;
+  }
+
+  /**
+   * Tracks whether each player is paused, based on webhook events.
+   * Returns 'paused' or 'resumed' when a PlaybackProgress event shows that the
+   * paused state changed for the same item on the same player, otherwise null.
+   */
+  updatePlaybackState(payload, kind) {
+    const now = Date.now();
+    for (const [key, state] of this.playbackStates) {
+      if (now - state.seen > MediaFlowTriggerApp.PLAYBACK_STATE_TTL_MS) this.playbackStates.delete(key);
+    }
+
+    const key = this.playbackKey(payload);
+    const itemId = payload.ItemId || null;
+
+    if (kind === 'stop') {
+      this.playbackStates.delete(key);
+      return null;
+    }
+    if (kind === 'start') {
+      this.playbackStates.set(key, { paused: false, itemId, seen: now });
+      return null;
+    }
+
+    const paused = payload.IsPaused === true || payload.IsPaused === 'true' || payload.IsPaused === 'True';
+    const previous = this.playbackStates.get(key);
+    this.playbackStates.set(key, { paused, itemId, seen: now });
+
+    // First event we see for this player, or a different item: just remember the state.
+    if (!previous || previous.itemId !== itemId) return null;
+    if (previous.paused === paused) return null;
+    return paused ? 'paused' : 'resumed';
+  }
+
+  // --- Poster images ---
+
+  static POSTER_LIFETIME_MS = 60 * 60 * 1000;
+
+  /**
+   * Creates a Homey image token showing the item's poster. Episodes use the series poster.
+   * The poster is only downloaded when a Flow actually uses the image. If Jellyfin can't
+   * provide one (no API key set, no poster yet), the app's own artwork is used instead.
+   */
+  async createPosterImage(payload) {
+    const serverAddress = this.getServerAddress();
+    const apiKey = this.getApiKey();
+    const imageItemId = (payload.ItemType === 'Episode' && payload.SeriesId) ? payload.SeriesId : payload.ItemId;
+    const fallbackPath = path.join(__dirname, 'assets', 'images', 'xlarge.jpg');
+
+    const image = await this.homey.images.createImage();
+    image.setStream(async (stream) => {
+      if (serverAddress && apiKey && imageItemId) {
+        try {
+          const response = await jellyfinRequest(
+            serverAddress, apiKey,
+            `/Items/${encodeURIComponent(imageItemId)}/Images/Primary?maxWidth=600&quality=90`,
+            { headers: { Accept: 'image/*' }, fetchImpl: this.fetchImpl },
+          );
+          return response.body.pipe(stream);
+        } catch (error) {
+          this.error(`Could not fetch poster for item ${imageItemId}:`, error.message);
+        }
+      }
+      return fs.createReadStream(fallbackPath).pipe(stream);
+    });
+    await image.update();
+
+    this.homey.setTimeout(() => {
+      image.unregister().catch(err => this.error('Failed to unregister poster image:', err));
+    }, MediaFlowTriggerApp.POSTER_LIFETIME_MS);
+
+    return image;
   }
 
   // --- Webhook URL ---

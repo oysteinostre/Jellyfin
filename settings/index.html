@@ -17,15 +17,37 @@
     <h1>Jellyfin Configuration</h1>
 
     <div class="settings-section">
-        <h2>Webhook Configuration (Jellyfin -> Homey)</h2>
-        <p>Copy this URL into the Jellyfin Server Notifications/Webhooks configuration to trigger Homey flows from Jellyfin events.</p>
+        <h2>Webhook setup (Jellyfin → Homey)</h2>
+        <p>The webhook lets Jellyfin tell Homey when something happens, so the "When…" Flow cards can trigger.</p>
         <div class="webhook-container">
-            <h3>Your Homey Webhook URL:</h3>
-            <pre id="webhook-url-display">Loading Webhook URL...</pre>
+            <h3>Your Homey webhook URL</h3>
+            <pre id="webhook-url-display">Loading webhook URL...</pre>
             <button id="copy-button" disabled>Copy URL</button>
             <span id="copy-feedback" class="copy-feedback"></span>
         </div>
-        <p>Ensure relevant events (playback, library changes) are enabled in the Jellyfin Server Notification settings.</p>
+
+        <ol class="steps">
+            <li>In Jellyfin, open <b>Dashboard → Plugins → Catalog</b>, install <b>Webhook</b>, and restart Jellyfin.</li>
+            <li>Open <b>Dashboard → Plugins → Webhook</b> and click <b>Add Generic Destination</b>.</li>
+            <li>Give it a name, for example <code>Homey</code>, and paste the URL above into <b>Webhook Url</b>.</li>
+            <li>Under <b>Notification Type</b>, tick the events you want:
+                <ul>
+                    <li><b>Item Added</b>: "New media has been added"</li>
+                    <li><b>Item Deleted</b>: "Media has been removed"</li>
+                    <li><b>Playback Start</b> / <b>Playback Stop</b>: "A player started/stopped streaming"</li>
+                    <li><b>Playback Progress</b>: "A player paused/resumed streaming"</li>
+                    <li><b>Plugin Installed</b> / <b>Plugin Updated</b>: "A plugin is updated or installed"</li>
+                </ul>
+            </li>
+            <li>Tick <b>Send All Properties (ignores template)</b>.</li>
+            <li>Under <b>Headers</b>, click <b>Add Request Header</b> and fill in exactly:
+                <table class="header-table">
+                    <tr><th>Key</th><td><code>Content-Type</code></td></tr>
+                    <tr><th>Value</th><td><code>application/json</code></td></tr>
+                </table>
+            </li>
+            <li>Click <b>Save</b>. Play something in Jellyfin to check that your Flow triggers.</li>
+        </ol>
 
         <div class="form-group secret-group">
             <label class="checkbox-label">
@@ -38,19 +60,19 @@
     </div>
 
     <div class="settings-section">
-        <h2>API Configuration (Homey -> Jellyfin)</h2>
-        <p>Enter your Jellyfin server details to allow Homey to control Jellyfin via Flow Actions (e.g., pause, resume).</p>
+        <h2>API setup (Homey → Jellyfin)</h2>
+        <p>Needed for the "Then…" Flow cards (pause, resume, refresh, reboot, server tasks), the poster image and the widgets.</p>
 
         <div class="form-group">
             <label for="server-address">Jellyfin Server Address:</label>
             <input type="url" id="server-address" name="server-address" placeholder="e.g., http://192.168.1.100:8096">
-            <small>It should look like this: http://XXX.XXX.XX.XX:XXXX</small>
+            <small>The address you use to open Jellyfin in a browser on your home network, for example http://192.168.1.100:8096</small>
         </div>
 
         <div class="form-group">
             <label for="api-key">Jellyfin API Key:</label>
             <input type="password" id="api-key" name="api-key" placeholder="Paste API Key generated in Jellyfin">
-            <small>Generate API Key in the Jellyfin Server (e.g., Advanced > Api Keys).</small>
+            <small>In Jellyfin, open <b>Dashboard → API Keys</b>, click <b>+</b>, name it <code>Homey</code> and copy the key.</small>
         </div>
 
         <button id="save-api-settings-button">Save API Settings</button>

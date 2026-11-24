@@ -1,0 +1,51 @@
+{
+  "title": {
+    "en": "A player resumed streaming"
+  },
+  "hint": {
+    "en": "Triggers when paused playback continues on a Jellyfin player. Needs \"Playback Progress\" turned on in the Jellyfin Webhook plugin."
+  },
+  "args": [],
+  "tokens": [
+    {
+      "name": "mediaTitle",
+      "type": "string",
+      "title": {
+        "en": "Media Title"
+      },
+      "example": {
+        "en": "Fight Club"
+      }
+    },
+    {
+      "name": "userName",
+      "type": "string",
+      "title": {
+        "en": "User Name"
+      },
+      "example": {
+        "en": "Bernard"
+      }
+    },
+    {
+      "name": "deviceName",
+      "type": "string",
+      "title": {
+        "en": "Device Name"
+      },
+      "example": {
+        "en": "Living Room TV"
+      }
+    },
+    {
+      "name": "itemType",
+      "type": "string",
+      "title": {
+        "en": "Item Type"
+      },
+      "example": {
+        "en": "Movie"
+      }
+    }
+  ]
+}

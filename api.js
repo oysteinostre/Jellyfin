@@ -43,36 +43,8 @@ module.exports = {
     }
 
     const payload = body || {};
-    app.log(`[API postJellyfinWebhook] Request received: ${payload.NotificationType || 'unknown type'}`);
-
-    // Map Jellyfin NotificationType to Homey eventType
     const notificationType = payload.NotificationType;
-    let eventType = null;
-
-    app.log(`[API postJellyfinWebhook] Processing notification type: ${notificationType}`);
-
-    switch (notificationType) {
-      case 'PlaybackStart':
-        eventType = 'media_played';
-        break;
-      case 'PlaybackStop':
-        eventType = 'media_stopped';
-        break;
-      case 'ItemAdded':
-        eventType = 'media_added';
-        app.log('[API postJellyfinWebhook] ItemAdded event detected');
-        break;
-      case 'ItemDeleted':
-        eventType = 'media_removed';
-        break;
-      case 'PluginInstalled':
-      case 'PluginUpdated':
-        eventType = 'plugin_updated_or_installed';
-        break;
-      default:
-        app.log(`[API postJellyfinWebhook] Unhandled NotificationType: ${notificationType}`);
-        return { status: 'ignored', notificationType };
-    }
+    app.log(`[API postJellyfinWebhook] Request received: ${notificationType || 'unknown type'}`);
 
     // Format media title based on whether it's a series or not
     const itemName = payload.Name || 'Unknown Title';
@@ -83,61 +55,67 @@ module.exports = {
     const deviceName = payload.DeviceName || 'Unknown Player';
     const itemType = payload.ItemType || 'Unknown Type';
 
-    app.log(`[API postJellyfinWebhook] Extracted info:
-      - Item Name: ${itemName}
-      - Series Name: ${seriesName || 'N/A'}
-      - Formatted Title: ${formattedTitle}
-      - User Name: ${userName}
-      - Device Name: ${deviceName}
-      - Item Type: ${itemType}
-      - Event Type: ${eventType}`);
-
-    const commonFlowTokens = {
+    const playbackTokens = {
       mediaTitle: formattedTitle,
       userName,
       deviceName,
       itemType
     };
 
+    let triggered = null;
     try {
-      switch (eventType) {
-        case 'media_played':
-          await app.mediaPlayedTrigger.trigger(commonFlowTokens);
-          app.log(`Triggered 'media_played' successfully.`);
+      switch (notificationType) {
+        case 'PlaybackStart':
+          app.updatePlaybackState(payload, 'start');
+          await app.mediaPlayedTrigger.trigger(playbackTokens);
+          triggered = 'media_played';
           break;
-        case 'media_stopped':
-          await app.mediaStoppedTrigger.trigger(commonFlowTokens);
-          app.log(`Triggered 'media_stopped' successfully.`);
+        case 'PlaybackStop':
+          app.updatePlaybackState(payload, 'stop');
+          await app.mediaStoppedTrigger.trigger(playbackTokens);
+          triggered = 'media_stopped';
           break;
-        case 'media_added':
-          app.log('[API postJellyfinWebhook] Attempting to trigger media_added with tokens:', JSON.stringify({ mediaTitle: formattedTitle, itemType }));
-          if (!app.mediaAddedTrigger) {
-            throw new Error('mediaAddedTrigger is not initialized');
-          }
-          await app.mediaAddedTrigger.trigger({ mediaTitle: formattedTitle, itemType });
-          app.log(`Triggered 'media_added' successfully.`);
-          break;
-        case 'media_removed':
-          await app.mediaRemovedTrigger.trigger({ mediaTitle: formattedTitle, itemType });
-          app.log(`Triggered 'media_removed' successfully.`);
-          break;
-        case 'plugin_updated_or_installed':
-          if (app.pluginUpdatedOrInstalledTrigger) {
-            await app.pluginUpdatedOrInstalledTrigger.trigger({
-              pluginName: payload.PluginName,
-              pluginVersion: payload.PluginVersion
-            });
-            app.log(`Triggered 'plugin_updated_or_installed' successfully.`);
+        case 'PlaybackProgress': {
+          // Jellyfin has no separate pause/resume events. Progress events carry IsPaused,
+          // so a change in IsPaused for a session means the user paused or resumed.
+          const change = app.updatePlaybackState(payload, 'progress');
+          if (change === 'paused') {
+            await app.mediaPausedTrigger.trigger(playbackTokens);
+            triggered = 'media_paused';
+          } else if (change === 'resumed') {
+            await app.mediaResumedTrigger.trigger(playbackTokens);
+            triggered = 'media_resumed';
           } else {
-            app.log('pluginUpdatedOrInstalledTrigger is not initialized.');
+            return { status: 'ignored', notificationType };
           }
+          break;
+        }
+        case 'ItemAdded': {
+          const poster = await app.createPosterImage(payload);
+          await app.mediaAddedTrigger.trigger({ mediaTitle: formattedTitle, itemType, poster });
+          triggered = 'media_added';
+          break;
+        }
+        case 'ItemDeleted':
+          await app.mediaRemovedTrigger.trigger({ mediaTitle: formattedTitle, itemType });
+          triggered = 'media_removed';
+          break;
+        case 'PluginInstalled':
+        case 'PluginUpdated':
+          await app.pluginUpdatedOrInstalledTrigger.trigger({
+            pluginName: payload.PluginName,
+            pluginVersion: payload.PluginVersion
+          });
+          triggered = 'plugin_updated_or_installed';
           break;
         default:
-          app.log(`[API postJellyfinWebhook] No trigger for eventType: ${eventType}`);
+          app.log(`[API postJellyfinWebhook] Unhandled NotificationType: ${notificationType}`);
+          return { status: 'ignored', notificationType };
       }
-      return { status: 'success', triggered: eventType };
+      app.log(`[API postJellyfinWebhook] Triggered '${triggered}' for "${formattedTitle}".`);
+      return { status: 'success', triggered };
     } catch (error) {
-      app.error(`[API postJellyfinWebhook] Error during flow trigger:`, error);
+      app.error('[API postJellyfinWebhook] Error during flow trigger:', error);
       return { status: 'error', message: error.message };
     }
   },

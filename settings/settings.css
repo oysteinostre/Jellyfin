@@ -166,3 +166,32 @@ p {
     font-weight: bold;
     color: #555;
 }
+
+/* --- Setup steps --- */
+.steps {
+    padding-left: 20px;
+    line-height: 1.6;
+}
+.steps li {
+    margin-bottom: 8px;
+}
+.steps ul {
+    margin: 4px 0;
+    padding-left: 18px;
+}
+.steps code, .form-group code {
+    background-color: #e9e9e9;
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-family: monospace;
+}
+.header-table {
+    margin-top: 6px;
+    border-collapse: collapse;
+}
+.header-table th, .header-table td {
+    text-align: left;
+    padding: 4px 10px;
+    border: 1px solid #ddd;
+    background-color: #fff;
+}

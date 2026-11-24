@@ -14,5 +14,8 @@
         "en": "Jellyfin Task"
       }
     }
-  ]
+  ],
+  "titleFormatted": {
+    "en": "Start Jellyfin server task [[jellyfin_task]]"
+  }
 }
