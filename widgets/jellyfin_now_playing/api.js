@@ -16,6 +16,27 @@ function formatTitle(item) {
   return item.Name || 'Unknown Title';
 }
 
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+/**
+ * Splits an item into a headline and a smaller second line for the widget:
+ * Episode -> "Series" / "S01E03 · Episode name", Audio -> "Track" / "Artist", Movie -> "Movie" / "2014".
+ */
+function headline(item) {
+  if (item.Type === 'Episode' && item.SeriesName) {
+    const code = (item.ParentIndexNumber != null && item.IndexNumber != null)
+      ? `S${pad2(item.ParentIndexNumber)}E${pad2(item.IndexNumber)}` : null;
+    return { name: item.SeriesName, detail: [code, item.Name].filter(Boolean).join(' · ') };
+  }
+  if (item.Type === 'Audio') {
+    const artist = Array.isArray(item.Artists) && item.Artists.length ? item.Artists[0] : item.AlbumArtist;
+    return { name: item.Name || 'Unknown Title', detail: [artist, item.Album].filter(Boolean).join(' · ') };
+  }
+  return { name: item.Name || 'Unknown Title', detail: item.ProductionYear ? String(item.ProductionYear) : '' };
+}
+
 async function getPoster(app, serverAddress, apiKey, item) {
   const imageItemId = (item.Type === 'Episode' && item.SeriesId) ? item.SeriesId : (item.AlbumId && item.Type === 'Audio' ? item.AlbumId : item.Id);
   if (!imageItemId) return null;
@@ -56,8 +77,11 @@ module.exports = {
     const result = await Promise.all(playing.map(async (s) => {
       const item = s.NowPlayingItem;
       const state = s.PlayState || {};
+      const { name, detail } = headline(item);
       return {
         title: formatTitle(item),
+        name,
+        detail,
         itemType: item.Type || null,
         userName: s.UserName || null,
         deviceName: s.DeviceName || null,

@@ -3,8 +3,8 @@
     "en": "Jellyfin Now Playing"
   },
   "settings": [],
-  "transparent": false,
-  "height": 120,
+  "transparent": true,
+  "height": 142,
   "api": {
     "getNowPlaying": {
       "method": "GET",

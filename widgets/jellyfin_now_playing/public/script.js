@@ -1,106 +1,152 @@
 'use strict';
 
 const REFRESH_MS = 10000;
+const TICK_MS = 1000;
+
+const IDLE_ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="np-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#aa5cc3"/><stop offset="1" stop-color="#00a4dc"/></linearGradient></defs><circle cx="16" cy="16" r="15" fill="url(#np-g)" opacity="0.9"/><path d="M13 10.5v11l9-5.5z" fill="#fff"/></svg>';
 
 function formatTime(seconds) {
-  if (seconds === null || seconds === undefined) return '';
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
+  if (seconds === null || seconds === undefined || Number.isNaN(seconds)) return '';
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
   const pad = n => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+  return h > 0 ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
 }
 
 function onHomeyReady(Homey) {
   const container = document.getElementById('sessions');
+  let sessions = [];
+  let receivedAt = Date.now();
 
-  function placeholder(text, isError = false) {
+  function resize() {
+    if (typeof Homey.setHeight === 'function') Homey.setHeight(Math.max(80, container.scrollHeight));
+  }
+
+  function showEmpty(text, isError = false) {
+    sessions = [];
     container.innerHTML = '';
-    const div = document.createElement('div');
-    div.className = isError ? 'placeholder-text error-text' : 'placeholder-text';
-    div.textContent = text;
-    container.appendChild(div);
+    const box = el('div', isError ? 'empty error' : 'empty');
+    box.innerHTML = IDLE_ICON;
+    box.appendChild(el('span', null, text));
+    container.appendChild(box);
+    resize();
+  }
+
+  function statusLine(s) {
+    const status = el('div', 'status');
+    if (s.paused) {
+      const icon = el('span', 'pause-icon');
+      icon.appendChild(el('span'));
+      icon.appendChild(el('span'));
+      status.appendChild(icon);
+      status.appendChild(el('span', null, 'Paused'));
+    } else {
+      const eq = el('span', 'eq');
+      eq.appendChild(el('span'));
+      eq.appendChild(el('span'));
+      eq.appendChild(el('span'));
+      status.appendChild(eq);
+      status.appendChild(el('span', null, 'Now playing'));
+    }
+    return status;
+  }
+
+  function buildCard(s, index) {
+    const card = el('div', s.paused ? 'card paused' : 'card');
+
+    const bg = el('div', 'card-bg');
+    if (s.imageUrl) bg.style.backgroundImage = `url("${s.imageUrl}")`;
+    card.appendChild(bg);
+
+    const body = el('div', 'card-body');
+
+    const poster = el('img', s.itemType === 'Audio' ? 'poster square' : 'poster');
+    poster.alt = '';
+    if (s.imageUrl) poster.src = s.imageUrl;
+    body.appendChild(poster);
+
+    const info = el('div', 'info');
+    info.appendChild(statusLine(s));
+    info.appendChild(el('div', 'name', s.name || s.title));
+    if (s.detail) info.appendChild(el('div', 'detail', s.detail));
+
+    const who = el('div', 'who');
+    if (s.userName) who.appendChild(el('span', 'avatar', s.userName.trim().charAt(0).toUpperCase()));
+    who.appendChild(el('span', 'who-text', [s.userName, s.deviceName].filter(Boolean).join(' · ')));
+    info.appendChild(who);
+
+    if (s.durationSeconds) {
+      const progress = el('div', 'progress');
+      const bar = el('div', 'progress-bar');
+      bar.dataset.index = index;
+      progress.appendChild(bar);
+      info.appendChild(progress);
+
+      const times = el('div', 'times');
+      const pos = el('span', 'pos');
+      const left = el('span', 'left');
+      pos.dataset.index = index;
+      left.dataset.index = index;
+      times.appendChild(pos);
+      times.appendChild(left);
+      info.appendChild(times);
+    }
+
+    body.appendChild(info);
+    card.appendChild(body);
+    return card;
+  }
+
+  // Moves the progress bars forward between refreshes so they don't jump every 10 seconds.
+  function tick() {
+    const elapsed = (Date.now() - receivedAt) / 1000;
+    sessions.forEach((s, i) => {
+      if (!s.durationSeconds) return;
+      const position = Math.min(s.durationSeconds, (s.positionSeconds || 0) + (s.paused ? 0 : elapsed));
+      const pct = (position / s.durationSeconds) * 100;
+      const bar = container.querySelector(`.progress-bar[data-index="${i}"]`);
+      const pos = container.querySelector(`.pos[data-index="${i}"]`);
+      const left = container.querySelector(`.left[data-index="${i}"]`);
+      if (bar) bar.style.width = `${pct}%`;
+      if (pos) pos.textContent = formatTime(position);
+      if (left) left.textContent = `-${formatTime(s.durationSeconds - position)}`;
+    });
   }
 
   function render(data) {
     if (!data || !data.configured) {
-      placeholder('Add your Jellyfin server address and API key in the app settings.');
+      showEmpty('Add your Jellyfin server and API key in the app settings.');
       return;
     }
     if (!data.sessions.length) {
-      placeholder('Nothing is playing on Jellyfin.');
+      showEmpty('Nothing is playing right now.');
       return;
     }
-
+    sessions = data.sessions;
+    receivedAt = Date.now();
     container.innerHTML = '';
-    data.sessions.forEach((s) => {
-      const row = document.createElement('div');
-      row.className = 'session';
-
-      const img = document.createElement('img');
-      img.className = 'poster';
-      img.alt = '';
-      if (s.imageUrl) img.src = s.imageUrl;
-      row.appendChild(img);
-
-      const info = document.createElement('div');
-      info.className = 'info';
-
-      const title = document.createElement('div');
-      title.className = 'title';
-      title.textContent = s.title;
-      if (s.paused) {
-        const badge = document.createElement('span');
-        badge.className = 'paused-badge';
-        badge.textContent = 'Paused';
-        title.appendChild(badge);
-      }
-      info.appendChild(title);
-
-      const meta = document.createElement('div');
-      meta.className = 'meta';
-      meta.textContent = [s.userName, s.deviceName].filter(Boolean).join(' · ');
-      info.appendChild(meta);
-
-      if (s.durationSeconds) {
-        const pct = Math.min(100, Math.max(0, ((s.positionSeconds || 0) / s.durationSeconds) * 100));
-        const progress = document.createElement('div');
-        progress.className = 'progress';
-        const bar = document.createElement('div');
-        bar.className = 'progress-bar';
-        bar.style.width = `${pct}%`;
-        progress.appendChild(bar);
-        info.appendChild(progress);
-
-        const times = document.createElement('div');
-        times.className = 'times';
-        const pos = document.createElement('span');
-        pos.textContent = formatTime(s.positionSeconds || 0);
-        const dur = document.createElement('span');
-        dur.textContent = formatTime(s.durationSeconds);
-        times.appendChild(pos);
-        times.appendChild(dur);
-        info.appendChild(times);
-      }
-
-      row.appendChild(info);
-      container.appendChild(row);
-    });
-  }
-
-  function resize() {
-    const height = Math.max(120, container.scrollHeight);
-    if (typeof Homey.setHeight === 'function') Homey.setHeight(height);
+    sessions.forEach((s, i) => container.appendChild(buildCard(s, i)));
+    tick();
+    resize();
   }
 
   function refresh() {
     Homey.api('GET', '/now-playing', null)
       .then(render)
-      .catch(err => placeholder(`Error: ${(err && err.message) || 'Could not reach Jellyfin'}`, true))
-      .finally(resize);
+      .catch(err => showEmpty((err && err.message) || 'Could not reach Jellyfin.', true));
   }
 
   refresh();
   setInterval(refresh, REFRESH_MS);
-  Homey.ready({ height: 120 });
+  setInterval(tick, TICK_MS);
+  Homey.ready({ height: 142 });
 }

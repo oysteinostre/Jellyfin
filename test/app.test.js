@@ -300,7 +300,7 @@ test('now playing widget lists active sessions with progress and poster', async 
       status: 200,
       body: [
         { UserName: 'anna', DeviceName: 'TV', PlayState: { PositionTicks: 600000000, IsPaused: true },
-          NowPlayingItem: { Id: 'e1', Name: 'Pilot', Type: 'Episode', SeriesName: 'Show', SeriesId: 's1', RunTimeTicks: 1800000000 } },
+          NowPlayingItem: { Id: 'e1', Name: 'Pilot', Type: 'Episode', SeriesName: 'Show', SeriesId: 's1', ParentIndexNumber: 1, IndexNumber: 3, RunTimeTicks: 1800000000 } },
         { UserName: 'bob', DeviceName: 'Web', PlayState: {} },
       ],
     },
@@ -309,7 +309,7 @@ test('now playing widget lists active sessions with progress and poster', async 
   const res = await nowPlayingApi.getNowPlaying({ homey });
   assert.equal(res.configured, true);
   assert.deepEqual(res.sessions, [{
-    title: 'Show - Pilot', itemType: 'Episode', userName: 'anna', deviceName: 'TV',
+    title: 'Show - Pilot', name: 'Show', detail: 'S01E03 · Pilot', itemType: 'Episode', userName: 'anna', deviceName: 'TV',
     paused: true, positionSeconds: 60, durationSeconds: 180,
     imageUrl: `data:image/png;base64,${Buffer.from('IMG').toString('base64')}`,
   }]);
