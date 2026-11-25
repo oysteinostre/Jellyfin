@@ -26,7 +26,9 @@ class PlayerDriver extends Homey.Driver {
     playCard.registerRunListener(async ({ device, item, mode }) => device.playItem(item, mode));
 
     this.homey.flow.getActionCard('player_show_message')
-      .registerRunListener(async ({ device, text, seconds }) => device.showMessage(text, seconds));
+      .registerRunListener(async ({
+        device, text, seconds, title,
+      }) => device.showMessage(text, seconds, title));
   }
 
   /**

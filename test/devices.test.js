@@ -66,6 +66,8 @@ const ServerDriver = require('../drivers/server/driver');
 const ServerDevice = require('../drivers/server/device');
 const appJson = require('../app.json');
 const baseline = require('./fixtures/v1.3.0-public-surface.json');
+const jpeg = require('jpeg-js');
+const { padToSquare } = require('../lib/poster');
 
 // --- Fake Homey runtime with manual timers ---
 
@@ -166,13 +168,20 @@ async function addDevice(homey, Driver, Device, { data, store, name }) {
 
 // --- 1.3.0 public surface: nothing an existing Flow depends on may change ---
 
-test('every 1.3.0 flow card keeps its id, title, arguments and tokens', () => {
+test('every 1.3.0 flow card keeps its id, arguments and tokens; new arguments are optional', () => {
+  const placeholders = t => ((t && t.en) || '').match(/\[\[\w+\]\]/g) || [];
   for (const type of ['triggers', 'conditions', 'actions']) {
     for (const old of baseline.flow[type]) {
       const now = appJson.flow[type].find(c => c.id === old.id);
       assert.ok(now, `${type} card ${old.id} is missing`);
-      assert.deepEqual(now.titleFormatted, old.titleFormatted, `${old.id} titleFormatted changed`);
-      assert.deepEqual(JSON.parse(JSON.stringify((now.args || []).map(a => ({ name: a.name, type: a.type, values: a.values && a.values.map(v => v.id) })))), old.args, `${old.id} args changed`);
+      for (const p of placeholders(old.titleFormatted)) {
+        assert.ok(placeholders(now.titleFormatted).includes(p), `${old.id} title lost ${p}`);
+      }
+      const args = JSON.parse(JSON.stringify((now.args || []).map(a => ({ name: a.name, type: a.type, values: a.values && a.values.map(v => v.id) }))));
+      assert.deepEqual(args.slice(0, old.args.length), old.args, `${old.id} args changed`);
+      for (const added of (now.args || []).slice(old.args.length)) {
+        assert.equal(added.required, false, `${old.id} new argument ${added.name} must be optional`);
+      }
       assert.deepEqual((now.tokens || []).map(t => ({ name: t.name, type: t.type })), old.tokens, `${old.id} tokens changed`);
     }
   }
@@ -380,7 +389,7 @@ test('player controls send commands to the matching session', async () => {
   ]);
   assert.deepEqual(posts[2].body, { Name: 'SetVolume', Arguments: { Volume: '25' } });
   assert.ok(posts[3].url.includes('playCommand=PlayShuffle') && posts[3].url.includes('itemIds=movie1'));
-  assert.deepEqual(posts[4].body, { Header: 'Homey', Text: 'Dinner', TimeoutMs: 5000 });
+  assert.deepEqual(posts[4].body, { Header: 'Homey', Text: 'Dinner', TimeoutMs: 3500 });
   assert.ok(driver);
 });
 
@@ -502,4 +511,101 @@ test('removing the last device stops all polling', async () => {
   await b.device.onDeleted();
   assert.equal(homey.timers.size, 0);
   assert.equal(homey.app.deviceHub.active, false);
+});
+
+// --- On-screen messages ---
+
+async function runTimers(homey) {
+  // Fires pending one-shot timers one round at a time, like time passing.
+  for (const [id, t] of [...homey.timers]) {
+    if (!t.repeat) { homey.timers.delete(id); await t.fn(); }
+  }
+}
+
+test('messages are re-sent every 3 seconds until the chosen time is up', async () => {
+  const { homey, calls } = await startApp({
+    'GET /Sessions': { status: 200, body: [episodeSession] },
+    'POST /Sessions/s1/Message': { status: 204 },
+  });
+  const { device } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'TV' });
+  await homey.app.deviceHub.poll();
+  await homey.cards.player_show_message.run({ device, text: 'Door', seconds: 30, title: 'Ding dong' });
+  for (let i = 0; i < 20; i++) await runTimers(homey);
+  const sent = calls.filter(c => c.path === '/Sessions/s1/Message');
+  assert.equal(sent.length, 10, '0, 3, 6 ... 27 seconds');
+  assert.deepEqual(sent[0].body, { Header: 'Ding dong', Text: 'Door', TimeoutMs: 3500 });
+});
+
+test('a short message is sent once, and a new message replaces one still repeating', async () => {
+  const { homey, app, calls } = await startApp({ 'POST /Sessions/s1/Message': { status: 204 } });
+  await app.displayMessage('s1', { text: 'Short', seconds: 3 });
+  for (let i = 0; i < 5; i++) await runTimers(homey);
+  assert.equal(calls.length, 1);
+
+  await app.displayMessage('s1', { text: 'Long', seconds: 30 });
+  await app.displayMessage('s1', { text: 'Newer', seconds: 6 });
+  for (let i = 0; i < 20; i++) await runTimers(homey);
+  const texts = calls.slice(1).map(c => c.body.Text);
+  assert.deepEqual(texts, ['Long', 'Newer', 'Newer']);
+});
+
+test('the app-level message card takes an optional title and keeps "Homey" as default', async () => {
+  const { homey, calls } = await startApp({
+    'GET /Sessions': { status: 200, body: [episodeSession] },
+    'POST /Sessions/s1/Message': { status: 204 },
+  });
+  await homey.cards.show_message.run({ text: 'Hi', device: { id: 'tv-1', name: 'TV' }, seconds: 3 });
+  await homey.cards.show_message.run({ text: 'Hi', device: { id: 'tv-1', name: 'TV' }, seconds: 3, title: 'Kjøkken' });
+  assert.deepEqual(calls.filter(c => c.method === 'POST').map(c => c.body.Header), ['Homey', 'Kjøkken']);
+});
+
+// --- Poster padding ---
+
+function solidJpeg(width, height, rgb) {
+  const data = Buffer.alloc(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    data[i * 4] = rgb[0]; data[i * 4 + 1] = rgb[1]; data[i * 4 + 2] = rgb[2]; data[i * 4 + 3] = 255;
+  }
+  return jpeg.encode({ data, width, height }, 95).data;
+}
+
+function pixel(img, x, y) {
+  const i = (y * img.width + x) * 4;
+  return [img.data[i], img.data[i + 1], img.data[i + 2]];
+}
+
+test('portrait posters are padded to a square without stretching', () => {
+  const padded = jpeg.decode(padToSquare(solidJpeg(200, 300, [200, 40, 40])));
+  assert.equal(padded.width, 300);
+  assert.equal(padded.height, 300);
+  const centre = pixel(padded, 150, 150);
+  assert.ok(Math.abs(centre[0] - 200) < 12 && centre[1] < 60, `centre is the poster: ${centre}`);
+  const edge = pixel(padded, 5, 150);
+  assert.ok(edge[0] < 110, `sides are a darkened fill: ${edge}`);
+});
+
+test('square covers and non-JPEG images are left unchanged', () => {
+  const cover = solidJpeg(300, 300, [10, 200, 10]);
+  assert.equal(padToSquare(cover), cover);
+  const png = Buffer.from('89504e470d0a1a0a0000', 'hex');
+  assert.equal(padToSquare(png), png);
+});
+
+test('player album art fetches a JPEG poster and pads it', async () => {
+  const poster = solidJpeg(200, 300, [30, 30, 200]);
+  const { homey, app, calls } = await startApp({});
+  app.fetchImpl = async (url) => {
+    calls.push({ url });
+    return { ok: true, status: 200, arrayBuffer: async () => poster };
+  };
+  const { PassThrough } = require('stream');
+  const out = new PassThrough();
+  const chunks = [];
+  out.on('data', c => chunks.push(c));
+  await app.pipePoster('item1', out);
+  await new Promise(resolve => out.on('end', resolve));
+  assert.ok(calls[0].url.includes('format=Jpg'));
+  const img = jpeg.decode(Buffer.concat(chunks));
+  assert.equal(img.width, img.height);
+  assert.ok(homey);
 });

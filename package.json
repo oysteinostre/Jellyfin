@@ -9,6 +9,7 @@
     "@types/homey": "npm:homey-apps-sdk-v3-types@^0.3.11"
   },
   "dependencies": {
+    "jpeg-js": "^0.4.4",
     "node-fetch": "^3.3.2"
   }
 }

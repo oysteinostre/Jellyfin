@@ -140,15 +140,10 @@ class PlayerDevice extends Homey.Device {
     this.refreshSoon();
   }
 
-  async showMessage(text, seconds) {
-    const message = String(text || '').trim();
-    if (!message) throw new Error('The message is empty.');
-    const timeout = Number(seconds) > 0 ? Number(seconds) : 10;
+  async showMessage(text, seconds, title) {
+    if (!String(text || '').trim()) throw new Error('The message is empty.');
     const session = await this.requireSession();
-    await this.homey.app.jellyfin(`/Sessions/${encodeURIComponent(session.Id)}/Message`, {
-      method: 'POST',
-      body: { Header: 'Homey', Text: message, TimeoutMs: Math.round(timeout * 1000) },
-    });
+    await this.homey.app.displayMessage(session.Id, { text, title, seconds });
   }
 
 }
