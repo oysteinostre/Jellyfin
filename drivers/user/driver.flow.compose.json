@@ -49,6 +49,65 @@
       "hint": {
         "en": "Triggers when this user pauses or stops, and nothing else is playing for them."
       }
+    },
+    {
+      "id": "user_reached_percent",
+      "title": {
+        "en": "Reached a percentage of what they're watching"
+      },
+      "titleFormatted": {
+        "en": "Reached [[percent]] % of what they're watching"
+      },
+      "hint": {
+        "en": "Triggers once when playback passes this point, for example 95 % for when the credits of a movie start. Jumping past the point also counts."
+      },
+      "args": [
+        {
+          "name": "percent",
+          "type": "number",
+          "title": {
+            "en": "Percent"
+          },
+          "min": 1,
+          "max": 100,
+          "step": 1,
+          "placeholder": {
+            "en": "95"
+          }
+        }
+      ],
+      "tokens": [
+        {
+          "name": "mediaTitle",
+          "type": "string",
+          "title": {
+            "en": "Media Title"
+          },
+          "example": {
+            "en": "Fight Club"
+          }
+        },
+        {
+          "name": "deviceName",
+          "type": "string",
+          "title": {
+            "en": "Device Name"
+          },
+          "example": {
+            "en": "Living Room TV"
+          }
+        },
+        {
+          "name": "itemType",
+          "type": "string",
+          "title": {
+            "en": "Item Type"
+          },
+          "example": {
+            "en": "Movie"
+          }
+        }
+      ]
     }
   ],
   "conditions": [

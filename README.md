@@ -53,9 +53,9 @@ Players, users and items are picked from lists. A player must be connected to Je
 
 Devices are an extra. Everything above works without them, and nothing changes until you add one. They use the server address and API key from the app settings.
 
-* **Jellyfin player:** one per Jellyfin client (TV, phone, Finamp...). Shows what is playing, with poster, position, volume and mute, and has play/pause, next and previous. Cards: started playing, stopped playing, connected, disconnected, is connected, play something, show a message.
+* **Jellyfin player:** one per Jellyfin client (TV, phone, Finamp...). Shows what is playing, with poster, position, volume and mute, and has play/pause, next and previous. Cards: started playing, stopped playing, reached a percentage of what's playing, connected, disconnected, is connected, play something, show a message.
 * **Jellyfin server:** online status, active streams, how many are transcoding, restart pending and version. Cards: went offline, came back online, number of streams changed, is online, restart, scan all libraries, start a task.
-* **Jellyfin user:** whether the user is watching (paused doesn't count), what and on which player. Cards: started watching, stopped watching, is watching. Read-only: it never changes anything in Jellyfin.
+* **Jellyfin user:** whether the user is watching (paused doesn't count), what and on which player. Cards: started watching, stopped watching, reached a percentage of what they're watching, is watching. Read-only: it never changes anything in Jellyfin.
 
 The devices share one check of Jellyfin's sessions every 10 seconds, which only runs while at least one device is added. Playback webhooks make them update right away.
 

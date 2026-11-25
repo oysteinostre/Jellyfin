@@ -1,7 +1,7 @@
 'use strict';
 
 const Homey = require('homey');
-const { playerState, findPlayerSession } = require('../../lib/device-state');
+const { playerState, findPlayerSession, crossedPercent } = require('../../lib/device-state');
 const { setValue, hasSettings, SETUP_MESSAGE } = require('../../lib/device-utils');
 
 // A player only counts as disconnected after this many failed polls in a row,
@@ -102,6 +102,11 @@ class PlayerDevice extends Homey.Device {
     if (state.connected && !previous.connected) fire(driver.connectedTrigger, {});
     if (state.itemId && state.itemId !== previous.itemId) fire(driver.mediaStartedTrigger, tokens(state));
     if (!state.hasItem && previous.hasItem) fire(driver.mediaStoppedTrigger, tokens(previous));
+    const crossed = crossedPercent(previous, state);
+    if (crossed && driver.reachedPercentTrigger) {
+      driver.reachedPercentTrigger.trigger(this, tokens(state), crossed)
+        .catch(error => this.error('Trigger failed:', error.message));
+    }
     if (!state.connected && previous.connected) fire(driver.disconnectedTrigger, {});
   }
 

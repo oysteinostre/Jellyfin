@@ -1,7 +1,7 @@
 'use strict';
 
 const Homey = require('homey');
-const { userState } = require('../../lib/device-state');
+const { userState, crossedPercent } = require('../../lib/device-state');
 const { setValue, hasSettings, SETUP_MESSAGE } = require('../../lib/device-utils');
 
 const ERRORS_BEFORE_RESET = 2;
@@ -66,6 +66,12 @@ class UserDevice extends Homey.Device {
       });
     }
     if (!state.watching && previous.watching) fire(this.driver.stoppedWatchingTrigger, {});
+    const crossed = crossedPercent(previous, state);
+    if (crossed && this.driver.reachedPercentTrigger) {
+      this.driver.reachedPercentTrigger.trigger(this, {
+        mediaTitle: state.title, deviceName: state.player, itemType: state.itemType,
+      }, crossed).catch(error => this.error('Trigger failed:', error.message));
+    }
   }
 
 }

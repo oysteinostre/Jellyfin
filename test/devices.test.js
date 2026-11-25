@@ -609,3 +609,55 @@ test('player album art fetches a JPEG poster and pads it', async () => {
   assert.equal(img.width, img.height);
   assert.ok(homey);
 });
+
+// --- "Reached N %" triggers ---
+
+function at(percent, base = episodeSession) {
+  const ticks = Math.round(base.NowPlayingItem.RunTimeTicks * percent / 100);
+  return { ...base, PlayState: { ...base.PlayState, PositionTicks: ticks } };
+}
+
+test('player "reached N %" fires when playback passes the chosen point', async () => {
+  let sessions = [at(90)];
+  const { homey } = await startApp({ 'GET /Sessions': () => ({ status: 200, body: sessions }) });
+  const { device } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'TV' });
+  await flush(homey);
+  const card = homey.cards.player_reached_percent;
+  assert.equal(card.triggered.length, 0, 'nothing on the first reading');
+
+  sessions = [at(96)];
+  await homey.app.deviceHub.poll();
+  assert.equal(card.triggered.length, 1);
+  const [dev, tokens, state] = card.triggered[0];
+  assert.equal(dev, device);
+  assert.deepEqual(tokens, { mediaTitle: 'Show - Pilot', userName: 'anna', itemType: 'Episode' });
+  assert.equal(await card.run({ percent: 95 }, state), true);
+  assert.equal(await card.run({ percent: 90 }, state), false, '90 % was already passed before');
+  assert.equal(await card.run({ percent: 99 }, state), false);
+
+  sessions = [at(40)];
+  await homey.app.deviceHub.poll();
+  assert.equal(card.triggered.length, 1, 'jumping back does not trigger');
+  sessions = [{ ...at(97), NowPlayingItem: { ...episodeSession.NowPlayingItem, Id: 'ep2' } }];
+  await homey.app.deviceHub.poll();
+  assert.equal(card.triggered.length, 1, 'a new item starts fresh');
+});
+
+test('user "reached N %" follows what the user is watching', async () => {
+  let sessions = [at(10)];
+  const { homey } = await startApp({ 'GET /Sessions': () => ({ status: 200, body: sessions }) });
+  await addDevice(homey, UserDriver, UserDevice, { data: { id: 'u-anna' }, name: 'anna' });
+  await flush(homey);
+  sessions = [at(55)];
+  await homey.app.deviceHub.poll();
+  const card = homey.cards.user_reached_percent;
+  assert.equal(card.triggered.length, 1);
+  assert.deepEqual(card.triggered[0][1], { mediaTitle: 'Show - Pilot', deviceName: 'Living Room TV', itemType: 'Episode' });
+  assert.equal(await card.run({ percent: 50 }, card.triggered[0][2]), true);
+});
+
+test('items without a known length never trigger "reached N %"', () => {
+  const live = { ...episodeSession, NowPlayingItem: { ...episodeSession.NowPlayingItem, RunTimeTicks: null } };
+  assert.equal(state.progressPercent(live), null);
+  assert.equal(state.crossedPercent({ itemId: 'a', progress: null }, { itemId: 'a', progress: 50 }), null);
+});

@@ -6,6 +6,11 @@ const { requireSettingsForPairing, pairingError } = require('../../lib/device-ut
 class PlayerDriver extends Homey.Driver {
 
   async onInit() {
+    this.reachedPercentTrigger = this.homey.flow.getDeviceTriggerCard('player_reached_percent')
+      .registerRunListener(async (args, state) => {
+        const percent = Number(args.percent);
+        return percent > state.from && percent <= state.to;
+      });
     this.mediaStartedTrigger = this.homey.flow.getDeviceTriggerCard('player_media_started');
     this.mediaStoppedTrigger = this.homey.flow.getDeviceTriggerCard('player_media_stopped');
     this.connectedTrigger = this.homey.flow.getDeviceTriggerCard('player_connected');
