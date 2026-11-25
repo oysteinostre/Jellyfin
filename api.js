@@ -68,11 +68,13 @@ module.exports = {
         case 'PlaybackStart':
           app.updatePlaybackState(payload, 'start');
           await app.mediaPlayedTrigger.trigger(playbackTokens);
+          app.notifyDevicesSoon();
           triggered = 'media_played';
           break;
         case 'PlaybackStop':
           app.updatePlaybackState(payload, 'stop');
           await app.mediaStoppedTrigger.trigger(playbackTokens);
+          app.notifyDevicesSoon();
           triggered = 'media_stopped';
           break;
         case 'PlaybackProgress': {
@@ -81,9 +83,11 @@ module.exports = {
           const change = app.updatePlaybackState(payload, 'progress');
           if (change === 'paused') {
             await app.mediaPausedTrigger.trigger(playbackTokens);
+            app.notifyDevicesSoon();
             triggered = 'media_paused';
           } else if (change === 'resumed') {
             await app.mediaResumedTrigger.trigger(playbackTokens);
+            app.notifyDevicesSoon();
             triggered = 'media_resumed';
           } else {
             return { status: 'ignored', notificationType };

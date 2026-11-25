@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const Homey = require('homey');
 const { jellyfinRequest, JellyfinApiClient } = require('./lib/jellyfin');
+const DeviceHub = require('./lib/device-hub');
 
 class MediaFlowTriggerApp extends Homey.App {
 
@@ -612,6 +613,50 @@ class MediaFlowTriggerApp extends Homey.App {
     }, MediaFlowTriggerApp.POSTER_LIFETIME_MS);
 
     return image;
+  }
+
+  // --- Devices (added in 1.4.0; optional, nothing here runs until a device is added) ---
+
+  /**
+   * The shared /Sessions reader for player, user and server devices. Created on first use,
+   * so installs without devices behave exactly as before.
+   */
+  getDeviceHub() {
+    if (!this.deviceHub) this.deviceHub = new DeviceHub(this);
+    return this.deviceHub;
+  }
+
+  /**
+   * Asks the devices to refresh soon, e.g. after a webhook event. Never throws, so it can't
+   * affect the Flow triggers that run before it.
+   */
+  notifyDevicesSoon() {
+    try {
+      if (this.deviceHub) this.deviceHub.refreshSoon();
+    } catch (error) {
+      this.error('Could not refresh devices:', error.message);
+    }
+  }
+
+  /**
+   * Returns a poster image stream for an item, for device album art. Falls back to the app artwork.
+   */
+  async pipePoster(imageItemId, stream) {
+    const serverAddress = this.getServerAddress();
+    const apiKey = this.getApiKey();
+    if (serverAddress && apiKey && imageItemId) {
+      try {
+        const response = await jellyfinRequest(
+          serverAddress, apiKey,
+          `/Items/${encodeURIComponent(imageItemId)}/Images/Primary?maxWidth=600&quality=90`,
+          { headers: { Accept: 'image/*' }, fetchImpl: this.fetchImpl },
+        );
+        return response.body.pipe(stream);
+      } catch (error) {
+        this.error(`Could not fetch poster for item ${imageItemId}:`, error.message);
+      }
+    }
+    return fs.createReadStream(path.join(__dirname, 'assets', 'images', 'xlarge.jpg')).pipe(stream);
   }
 
   // --- Webhook URL ---

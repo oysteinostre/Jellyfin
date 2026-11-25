@@ -1,0 +1,65 @@
+{
+  "triggers": [
+    {
+      "id": "user_started_watching",
+      "title": {
+        "en": "Started watching"
+      },
+      "hint": {
+        "en": "Triggers when this user starts or resumes playing something on any player."
+      },
+      "tokens": [
+        {
+          "name": "mediaTitle",
+          "type": "string",
+          "title": {
+            "en": "Media Title"
+          },
+          "example": {
+            "en": "Fight Club"
+          }
+        },
+        {
+          "name": "deviceName",
+          "type": "string",
+          "title": {
+            "en": "Device Name"
+          },
+          "example": {
+            "en": "Living Room TV"
+          }
+        },
+        {
+          "name": "itemType",
+          "type": "string",
+          "title": {
+            "en": "Item Type"
+          },
+          "example": {
+            "en": "Movie"
+          }
+        }
+      ]
+    },
+    {
+      "id": "user_stopped_watching",
+      "title": {
+        "en": "Stopped watching"
+      },
+      "hint": {
+        "en": "Triggers when this user pauses or stops, and nothing else is playing for them."
+      }
+    }
+  ],
+  "conditions": [
+    {
+      "id": "user_is_watching",
+      "title": {
+        "en": "Is !{{|not}} watching"
+      },
+      "hint": {
+        "en": "Checks whether this user is playing something right now. Paused doesn't count."
+      }
+    }
+  ]
+}

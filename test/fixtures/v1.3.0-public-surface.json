@@ -1,0 +1,484 @@
+{
+  "version": "1.3.0",
+  "flow": {
+    "triggers": [
+      {
+        "id": "login_failed",
+        "args": [],
+        "tokens": [
+          {
+            "name": "userName",
+            "type": "string"
+          },
+          {
+            "name": "deviceName",
+            "type": "string"
+          },
+          {
+            "name": "client",
+            "type": "string"
+          },
+          {
+            "name": "ipAddress",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "media_added",
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string"
+          },
+          {
+            "name": "itemType",
+            "type": "string"
+          },
+          {
+            "name": "poster",
+            "type": "image"
+          }
+        ]
+      },
+      {
+        "id": "media_paused",
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string"
+          },
+          {
+            "name": "userName",
+            "type": "string"
+          },
+          {
+            "name": "deviceName",
+            "type": "string"
+          },
+          {
+            "name": "itemType",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "media_played",
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string"
+          },
+          {
+            "name": "userName",
+            "type": "string"
+          },
+          {
+            "name": "deviceName",
+            "type": "string"
+          },
+          {
+            "name": "itemType",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "media_removed",
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "media_resumed",
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string"
+          },
+          {
+            "name": "userName",
+            "type": "string"
+          },
+          {
+            "name": "deviceName",
+            "type": "string"
+          },
+          {
+            "name": "itemType",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "media_stopped",
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string"
+          },
+          {
+            "name": "userName",
+            "type": "string"
+          },
+          {
+            "name": "deviceName",
+            "type": "string"
+          },
+          {
+            "name": "itemType",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "plugin_updated_or_installed",
+        "args": [],
+        "tokens": [
+          {
+            "name": "pluginName",
+            "type": "string"
+          },
+          {
+            "name": "pluginVersion",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "restart_needed",
+        "args": [],
+        "tokens": []
+      },
+      {
+        "id": "subtitle_download_failed",
+        "args": [],
+        "tokens": [
+          {
+            "name": "mediaTitle",
+            "type": "string"
+          },
+          {
+            "name": "itemType",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "task_completed",
+        "args": [],
+        "tokens": [
+          {
+            "name": "taskName",
+            "type": "string"
+          },
+          {
+            "name": "status",
+            "type": "string"
+          },
+          {
+            "name": "errorMessage",
+            "type": "string"
+          }
+        ]
+      },
+      {
+        "id": "user_locked_out",
+        "args": [],
+        "tokens": [
+          {
+            "name": "userName",
+            "type": "string"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "device_is_paused",
+        "titleFormatted": {
+          "en": "[[device]] !{{is|isn't}} paused"
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "something_playing",
+        "titleFormatted": {
+          "en": "[[mediaType]] !{{is|isn't}} playing on Jellyfin"
+        },
+        "args": [
+          {
+            "name": "mediaType",
+            "type": "dropdown",
+            "values": [
+              "any",
+              "Movie",
+              "Episode",
+              "Audio"
+            ]
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "user_is_playing",
+        "titleFormatted": {
+          "en": "[[user]] !{{is|isn't}} playing something on Jellyfin"
+        },
+        "args": [
+          {
+            "name": "user",
+            "type": "autocomplete"
+          }
+        ],
+        "tokens": []
+      }
+    ],
+    "actions": [
+      {
+        "id": "mute_player",
+        "titleFormatted": {
+          "en": "[[mute]] [[device]]"
+        },
+        "args": [
+          {
+            "name": "mute",
+            "type": "dropdown",
+            "values": [
+              "Mute",
+              "Unmute",
+              "ToggleMute"
+            ]
+          },
+          {
+            "name": "device",
+            "type": "autocomplete"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "next_track",
+        "titleFormatted": {
+          "en": "Skip to the next item on [[device]]"
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "pause_playback",
+        "titleFormatted": {
+          "en": "Pause Jellyfin playback for user [[userName]] on device [[deviceName]]"
+        },
+        "args": [
+          {
+            "name": "userName",
+            "type": "text"
+          },
+          {
+            "name": "deviceName",
+            "type": "text"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "play_item",
+        "titleFormatted": {
+          "en": "[[mode]] [[item]] on [[device]]"
+        },
+        "args": [
+          {
+            "name": "mode",
+            "type": "dropdown",
+            "values": [
+              "PlayNow",
+              "PlayShuffle",
+              "PlayInstantMix"
+            ]
+          },
+          {
+            "name": "item",
+            "type": "autocomplete"
+          },
+          {
+            "name": "device",
+            "type": "autocomplete"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "previous_track",
+        "titleFormatted": {
+          "en": "Go back to the previous item on [[device]]"
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "reboot_server",
+        "args": [],
+        "tokens": []
+      },
+      {
+        "id": "refresh_library",
+        "titleFormatted": {
+          "en": "Refresh Jellyfin library"
+        },
+        "args": [],
+        "tokens": []
+      },
+      {
+        "id": "resume_playback",
+        "titleFormatted": {
+          "en": "Resume Jellyfin playback"
+        },
+        "args": [],
+        "tokens": []
+      },
+      {
+        "id": "resume_playback_for_user",
+        "titleFormatted": {
+          "en": "Resume Jellyfin playback for user [[userName]] on device [[deviceName]]"
+        },
+        "args": [
+          {
+            "name": "userName",
+            "type": "text"
+          },
+          {
+            "name": "deviceName",
+            "type": "text"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "set_volume",
+        "titleFormatted": {
+          "en": "Set the volume on [[device]] to [[volume]]"
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete"
+          },
+          {
+            "name": "volume",
+            "type": "range"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "show_message",
+        "titleFormatted": {
+          "en": "Show [[text]] on [[device]] for [[seconds]] seconds"
+        },
+        "args": [
+          {
+            "name": "text",
+            "type": "text"
+          },
+          {
+            "name": "device",
+            "type": "autocomplete"
+          },
+          {
+            "name": "seconds",
+            "type": "number"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "start_jellyfin_server_task",
+        "titleFormatted": {
+          "en": "Start Jellyfin server task [[jellyfin_task]]"
+        },
+        "args": [
+          {
+            "name": "jellyfin_task",
+            "type": "autocomplete"
+          }
+        ],
+        "tokens": []
+      },
+      {
+        "id": "stop_playback",
+        "titleFormatted": {
+          "en": "Stop playback on [[device]]"
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "autocomplete"
+          }
+        ],
+        "tokens": []
+      }
+    ]
+  },
+  "api": {
+    "getWebhookUrl": {
+      "method": "get",
+      "path": "/webhookurl"
+    },
+    "postJellyfinWebhook": {
+      "method": "post",
+      "path": "/jellyfin",
+      "public": true
+    },
+    "getRecentItems": {
+      "method": "get",
+      "path": "/items"
+    }
+  },
+  "widgets": [
+    "jellyfin_now_playing",
+    "jellyfin_widget"
+  ],
+  "widgetSettings": {
+    "jellyfin_now_playing": [
+      "user"
+    ],
+    "jellyfin_widget": [
+      "mediaType",
+      "library",
+      "count"
+    ]
+  },
+  "settingsKeys": [
+    "serverAddress",
+    "apiKey",
+    "webhookSecret"
+  ],
+  "permissions": [],
+  "compatibility": ">=12.1.0"
+}

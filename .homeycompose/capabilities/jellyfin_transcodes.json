@@ -1,0 +1,11 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Transcoding"
+  },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "decimals": 0
+}
