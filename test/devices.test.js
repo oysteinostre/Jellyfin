@@ -698,10 +698,13 @@ test('pause reports an error when the player ignores every command', async () =>
   await assert.rejects(device.listeners.speaker_playing(false), /Shield didn't pause/);
 });
 
-test('pause is refused clearly when the player has no media control', async () => {
+test('commands explain a lost connection when Jellyfin reports no media control', async () => {
   const { homey, calls } = await startApp({ 'GET /Sessions': { status: 200, body: [{ ...episodeSession, SupportsMediaControl: false }] } });
   const { device } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'Shield' });
-  await assert.rejects(device.listeners.speaker_playing(false), /doesn't accept playback control/);
+  await assert.rejects(device.listeners.speaker_playing(false), /can't reach the Jellyfin app on Shield.*Restarting/);
+  await assert.rejects(device.listeners.speaker_next(true), /can't reach/);
+  await assert.rejects(device.listeners.volume_set(0.5), /can't reach/);
+  await assert.rejects(homey.cards.player_show_message.run({ device, text: 'Hi', seconds: 3 }), /can't reach/);
   assert.equal(calls.filter(c => c.method === 'POST').length, 0);
 });
 

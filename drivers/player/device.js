@@ -92,7 +92,7 @@ class PlayerDevice extends Homey.Device {
       this.registerOptionalListeners();
     }
 
-    const parts = [controls.mediaControl ? 'play/pause, next, previous' : 'nothing (no playback control)'];
+    const parts = [controls.mediaControl ? 'play/pause, next, previous' : 'nothing right now (Jellyfin has no live connection to the app; restart the app on the player)'];
     if (controls.mediaControl && controls.volume) parts.push('volume');
     if (controls.mediaControl && controls.mute) parts.push('mute');
     const settings = { client: controls.client || 'Unknown', controls: parts.join(', ') };
@@ -169,6 +169,20 @@ class PlayerDevice extends Homey.Device {
     return session;
   }
 
+  /**
+   * Jellyfin can only pass commands on while it has a live connection (websocket) to the
+   * player's app, and reports SupportsMediaControl=false when it doesn't. Some apps, like
+   * Jellyfin for Android TV, can lose that connection while they keep playing.
+   */
+  async requireControllableSession() {
+    const session = await this.requireSession();
+    if (session.SupportsMediaControl === false) {
+      throw new Error(`Jellyfin can't reach the Jellyfin app on ${this.getName()} for remote control right now. `
+        + 'Restarting the Jellyfin app on the player usually fixes this.');
+    }
+    return session;
+  }
+
   refreshSoon() {
     this.homey.app.getDeviceHub().refreshSoon();
   }
@@ -196,10 +210,7 @@ class PlayerDevice extends Homey.Device {
    * to the play/pause toggle, so that is tried once when the plain command had no effect.
    */
   async setPlaying(play) {
-    const session = await this.requireSession();
-    if (session.SupportsMediaControl === false) {
-      throw new Error(`The Jellyfin app on ${this.getName()} doesn't accept playback control from Homey.`);
-    }
+    const session = await this.requireControllableSession();
     if (!session.NowPlayingItem) throw new Error(`Nothing is playing on ${this.getName()}.`);
     const app = this.homey.app;
     try {
@@ -219,13 +230,13 @@ class PlayerDevice extends Homey.Device {
   }
 
   async playstate(command) {
-    const session = await this.requireSession();
+    const session = await this.requireControllableSession();
     await this.homey.app.sendPlaystateCommand(session.Id, command);
     this.refreshSoon();
   }
 
   async generalCommand(name, args) {
-    const session = await this.requireSession();
+    const session = await this.requireControllableSession();
     await this.homey.app.sendGeneralCommand(session.Id, name, args);
     this.refreshSoon();
   }
@@ -233,7 +244,7 @@ class PlayerDevice extends Homey.Device {
   async playItem(item, mode) {
     if (!item || !item.id) throw new Error('Choose something to play in the card.');
     const playCommand = ['PlayNow', 'PlayShuffle', 'PlayInstantMix'].includes(mode) ? mode : 'PlayNow';
-    const session = await this.requireSession();
+    const session = await this.requireControllableSession();
     const params = new URLSearchParams({ playCommand, itemIds: item.id });
     await this.homey.app.jellyfin(`/Sessions/${encodeURIComponent(session.Id)}/Playing?${params}`, { method: 'POST' });
     this.refreshSoon();
@@ -241,7 +252,7 @@ class PlayerDevice extends Homey.Device {
 
   async showMessage(text, seconds, title) {
     if (!String(text || '').trim()) throw new Error('The message is empty.');
-    const session = await this.requireSession();
+    const session = await this.requireControllableSession();
     await this.homey.app.displayMessage(session.Id, { text, title, seconds });
   }
 
