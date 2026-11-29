@@ -41,11 +41,18 @@ class FakeDevice {
   hasCapability(c) { return c in this.values; }
   getCapabilityValue(c) { return this.values[c]; }
   async setCapabilityValue(c, v) { this.values[c] = v; this.setCalls.push([c, v]); }
-  registerCapabilityListener(c, fn) { this.listeners[c] = fn; }
+  registerCapabilityListener(c, fn) {
+    if (!(c in this.values)) throw new Error(`Invalid Capability: ${c}`);
+    this.listeners[c] = fn;
+  }
   getAvailable() { return this.available; }
   async setAvailable() { this.available = true; this.unavailableMessage = null; }
   async setUnavailable(message) { this.available = false; this.unavailableMessage = message; }
   async setAlbumArtImage(image) { this.albumArt = image; }
+  async addCapability(c) { this.values[c] = null; }
+  async removeCapability(c) { delete this.values[c]; delete this.listeners[c]; }
+  getSetting(key) { return (this.settings || {})[key]; }
+  async setSettings(settings) { this.settings = { ...(this.settings || {}), ...settings }; }
 }
 
 const originalLoad = Module._load;
@@ -369,15 +376,17 @@ test('player only counts as disconnected after two failed polls in a row', async
 });
 
 test('player controls send commands to the matching session', async () => {
+  let paused = false;
   const { homey, calls } = await startApp({
-    'GET /Sessions': { status: 200, body: [episodeSession] },
-    'POST /Sessions/s1/Playing/Pause': { status: 204 },
+    'GET /Sessions': () => ({ status: 200, body: [{ ...episodeSession, PlayState: { ...episodeSession.PlayState, IsPaused: paused } }] }),
+    'POST /Sessions/s1/Playing/Pause': () => { paused = true; return { status: 204 }; },
     'POST /Sessions/s1/Playing/NextTrack': { status: 204 },
     'POST /Sessions/s1/Command': { status: 204 },
     'POST /Sessions/s1/Playing': { status: 204 },
     'POST /Sessions/s1/Message': { status: 204 },
   });
   const { device, driver } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'TV' });
+  device.delay = async () => {};
   await device.listeners.speaker_playing(false);
   await device.listeners.speaker_next(true);
   await device.listeners.volume_set(0.25);
@@ -660,4 +669,65 @@ test('items without a known length never trigger "reached N %"', () => {
   const live = { ...episodeSession, NowPlayingItem: { ...episodeSession.NowPlayingItem, RunTimeTicks: null } };
   assert.equal(state.progressPercent(live), null);
   assert.equal(state.crossedPercent({ itemId: 'a', progress: null }, { itemId: 'a', progress: 50 }), null);
+});
+
+// --- Players that don't support everything ---
+
+test('pause falls back to the play/pause toggle when the player ignores Pause', async () => {
+  let paused = false;
+  const { homey, calls } = await startApp({
+    'GET /Sessions': () => ({ status: 200, body: [{ ...episodeSession, PlayState: { ...episodeSession.PlayState, IsPaused: paused } }] }),
+    'POST /Sessions/s1/Playing/Pause': { status: 204 },
+    'POST /Sessions/s1/Playing/PlayPause': () => { paused = !paused; return { status: 204 }; },
+  });
+  const { device } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'TV' });
+  device.delay = async () => {};
+  await device.listeners.speaker_playing(false);
+  assert.equal(paused, true);
+  assert.deepEqual(calls.filter(c => c.method === 'POST').map(c => c.path), ['/Sessions/s1/Playing/Pause', '/Sessions/s1/Playing/PlayPause']);
+});
+
+test('pause reports an error when the player ignores every command', async () => {
+  const { homey } = await startApp({
+    'GET /Sessions': { status: 200, body: [episodeSession] },
+    'POST /Sessions/s1/Playing/Pause': { status: 204 },
+    'POST /Sessions/s1/Playing/PlayPause': { status: 204 },
+  });
+  const { device } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'Shield' });
+  device.delay = async () => {};
+  await assert.rejects(device.listeners.speaker_playing(false), /Shield didn't pause/);
+});
+
+test('pause is refused clearly when the player has no media control', async () => {
+  const { homey, calls } = await startApp({ 'GET /Sessions': { status: 200, body: [{ ...episodeSession, SupportsMediaControl: false }] } });
+  const { device } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'Shield' });
+  await assert.rejects(device.listeners.speaker_playing(false), /doesn't accept playback control/);
+  assert.equal(calls.filter(c => c.method === 'POST').length, 0);
+});
+
+test('volume and mute are hidden when the player does not support them, and come back when it does', async () => {
+  let commands = ['DisplayMessage', 'SendString', 'DisplayContent'];
+  const { homey } = await startApp({
+    'GET /Sessions': () => ({ status: 200, body: [{ ...episodeSession, Client: 'Android TV', ApplicationVersion: '0.19.4', SupportedCommands: commands }] }),
+  });
+  const { device } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'Shield' });
+  await flush(homey);
+  assert.equal(device.hasCapability('volume_set'), false);
+  assert.equal(device.hasCapability('volume_mute'), false);
+  assert.equal(device.getSetting('client'), 'Android TV 0.19.4');
+  assert.equal(device.getSetting('controls'), 'play/pause, next, previous');
+
+  commands = ['SetVolume', 'Mute', 'Unmute'];
+  await homey.app.deviceHub.poll();
+  assert.equal(device.hasCapability('volume_set'), true);
+  assert.equal(device.hasCapability('volume_mute'), true);
+  assert.equal(typeof device.listeners.volume_set, 'function');
+  assert.equal(device.getSetting('controls'), 'play/pause, next, previous, volume, mute');
+});
+
+test('players that send no command list keep volume and mute', async () => {
+  const { homey } = await startApp({ 'GET /Sessions': { status: 200, body: [episodeSession] } });
+  const { device } = await addDevice(homey, PlayerDriver, PlayerDevice, { data: { id: 'tv-1' }, name: 'TV' });
+  await flush(homey);
+  assert.equal(device.hasCapability('volume_set'), true);
 });

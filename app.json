@@ -1647,6 +1647,38 @@
           "template": "add_devices"
         }
       ],
+      "settings": [
+        {
+          "type": "group",
+          "label": {
+            "en": "Jellyfin"
+          },
+          "children": [
+            {
+              "id": "client",
+              "type": "label",
+              "label": {
+                "en": "Jellyfin app"
+              },
+              "value": "",
+              "hint": {
+                "en": "The Jellyfin app and version on this player, as Jellyfin reports it."
+              }
+            },
+            {
+              "id": "controls",
+              "type": "label",
+              "label": {
+                "en": "Homey can control"
+              },
+              "value": "",
+              "hint": {
+                "en": "What this player's Jellyfin app says it accepts from Homey. Volume and mute are hidden when the app doesn't support them."
+              }
+            }
+          ]
+        }
+      ],
       "id": "player"
     },
     {

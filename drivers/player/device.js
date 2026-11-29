@@ -15,14 +15,10 @@ class PlayerDevice extends Homey.Device {
     this.posterId = null;
     this.errorCount = 0;
 
-    this.registerCapabilityListener('speaker_playing', async value => this.playstate(value ? 'Unpause' : 'Pause'));
+    this.registerCapabilityListener('speaker_playing', async value => this.setPlaying(value));
     this.registerCapabilityListener('speaker_next', async () => this.playstate('NextTrack'));
     this.registerCapabilityListener('speaker_prev', async () => this.playstate('PreviousTrack'));
-    this.registerCapabilityListener('volume_set', async (value) => {
-      const volume = Math.max(0, Math.min(100, Math.round(Number(value) * 100)));
-      await this.generalCommand('SetVolume', { Volume: String(volume) });
-    });
-    this.registerCapabilityListener('volume_mute', async value => this.generalCommand(value ? 'Mute' : 'Unmute'));
+    this.registerOptionalListeners();
 
     try {
       this.albumArt = await this.homey.images.createImage();
@@ -51,6 +47,58 @@ class PlayerDevice extends Homey.Device {
     this.unsubscribe = null;
     if (this.albumArt) this.albumArt.unregister().catch(() => {});
     this.albumArt = null;
+  }
+
+  /**
+   * Volume and mute are removed from players whose Jellyfin app doesn't support them,
+   * so they're only listened to while the device has them.
+   */
+  registerOptionalListeners() {
+    this.optionalListeners = this.optionalListeners || new Set();
+    const listeners = {
+      volume_set: async (value) => {
+        const volume = Math.max(0, Math.min(100, Math.round(Number(value) * 100)));
+        await this.generalCommand('SetVolume', { Volume: String(volume) });
+      },
+      volume_mute: async value => this.generalCommand(value ? 'Mute' : 'Unmute'),
+    };
+    for (const [capability, fn] of Object.entries(listeners)) {
+      if (this.hasCapability(capability) && !this.optionalListeners.has(capability)) {
+        this.registerCapabilityListener(capability, fn);
+        this.optionalListeners.add(capability);
+      }
+    }
+  }
+
+  /**
+   * Shows or hides volume and mute to match what the player's Jellyfin app supports,
+   * and shows the app and what it accepts in the device settings.
+   */
+  async syncControls(controls) {
+    if (!controls) return;
+    if (controls.known) {
+      const wanted = { volume_set: controls.volume, volume_mute: controls.mute };
+      for (const [capability, supported] of Object.entries(wanted)) {
+        try {
+          if (supported && !this.hasCapability(capability)) await this.addCapability(capability);
+          if (!supported && this.hasCapability(capability)) {
+            await this.removeCapability(capability);
+            if (this.optionalListeners) this.optionalListeners.delete(capability);
+          }
+        } catch (error) {
+          this.error(`Could not update ${capability}:`, error.message);
+        }
+      }
+      this.registerOptionalListeners();
+    }
+
+    const parts = [controls.mediaControl ? 'play/pause, next, previous' : 'nothing (no playback control)'];
+    if (controls.mediaControl && controls.volume) parts.push('volume');
+    if (controls.mediaControl && controls.mute) parts.push('mute');
+    const settings = { client: controls.client || 'Unknown', controls: parts.join(', ') };
+    if (this.getSetting('client') !== settings.client || this.getSetting('controls') !== settings.controls) {
+      await this.setSettings(settings).catch(error => this.error('Could not update settings:', error.message));
+    }
   }
 
   get target() {
@@ -85,6 +133,7 @@ class PlayerDevice extends Homey.Device {
     await setValue(this, 'speaker_album', state.album);
     await setValue(this, 'speaker_duration', state.duration);
     await setValue(this, 'speaker_position', state.position);
+    await this.syncControls(state.controls);
     if (state.volume !== null) await setValue(this, 'volume_set', state.volume);
     if (state.muted !== null) await setValue(this, 'volume_mute', state.muted);
 
@@ -122,6 +171,51 @@ class PlayerDevice extends Homey.Device {
 
   refreshSoon() {
     this.homey.app.getDeviceHub().refreshSoon();
+  }
+
+  delay(ms) {
+    return new Promise(resolve => this.homey.setTimeout(resolve, ms));
+  }
+
+  async isPlayingNow() {
+    const session = findPlayerSession(await this.homey.app.getSessions(), this.target);
+    if (!session || !session.NowPlayingItem) return null;
+    return !(session.PlayState && session.PlayState.IsPaused);
+  }
+
+  async waitForPlaying(wanted, checks = 3) {
+    for (let i = 0; i < checks; i++) {
+      await this.delay(1000);
+      if (await this.isPlayingNow() === wanted) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Pauses or resumes, and checks that the player really did it. Some Jellyfin apps only react
+   * to the play/pause toggle, so that is tried once when the plain command had no effect.
+   */
+  async setPlaying(play) {
+    const session = await this.requireSession();
+    if (session.SupportsMediaControl === false) {
+      throw new Error(`The Jellyfin app on ${this.getName()} doesn't accept playback control from Homey.`);
+    }
+    if (!session.NowPlayingItem) throw new Error(`Nothing is playing on ${this.getName()}.`);
+    const app = this.homey.app;
+    try {
+      if (!(session.PlayState && session.PlayState.IsPaused) === play) return;
+      await app.sendPlaystateCommand(session.Id, play ? 'Unpause' : 'Pause');
+      if (await this.waitForPlaying(play)) return;
+      // Check once more right before toggling, so a slow player isn't toggled back.
+      const now = await this.isPlayingNow();
+      if (now === null || now === play) return;
+      this.log(`${play ? 'Unpause' : 'Pause'} had no effect, trying PlayPause`);
+      await app.sendPlaystateCommand(session.Id, 'PlayPause');
+      if (await this.waitForPlaying(play)) return;
+      throw new Error(`${this.getName()} didn't ${play ? 'resume' : 'pause'}. Its Jellyfin app may not support being controlled from Homey.`);
+    } finally {
+      this.refreshSoon();
+    }
   }
 
   async playstate(command) {
