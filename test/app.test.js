@@ -370,7 +370,7 @@ test('show message posts header, text and timeout to the chosen player', async (
   await homey.cards.show_message.run({ text: 'Someone is at the door', device: { id: 'd-tv', name: 'TV' }, seconds: 8 });
   const post = calls.find(c => c.method === 'POST');
   assert.equal(new URL(post.url).pathname, '/Sessions/s1/Message');
-  assert.deepEqual(post.body, { Header: 'Homey', Text: 'Someone is at the door', TimeoutMs: 8000 });
+  assert.deepEqual(post.body, { Header: 'Homey', Text: 'Someone is at the door', TimeoutMs: 3500 });
   assert.equal(post.headers['Content-Type'], 'application/json');
 });
 

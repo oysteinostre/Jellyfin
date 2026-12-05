@@ -5,6 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const Homey = require('homey');
 const { jellyfinRequest, JellyfinApiClient } = require('./lib/jellyfin');
+const DeviceHub = require('./lib/device-hub');
+const { padToSquare } = require('./lib/poster');
 
 class MediaFlowTriggerApp extends Homey.App {
 
@@ -450,11 +452,7 @@ class MediaFlowTriggerApp extends Homey.App {
     };
 
     deviceCard('show_message', async (args) => {
-      const text = String(args.text || '').trim();
-      if (!text) throw new Error('The message is empty.');
-      const seconds = Number(args.seconds) > 0 ? Number(args.seconds) : 10;
-      const body = { Header: 'Homey', Text: text, TimeoutMs: Math.round(seconds * 1000) };
-
+      if (!String(args.text || '').trim()) throw new Error('The message is empty.');
       let targets;
       if (args.device.id === MediaFlowTriggerApp.ALL_PLAYERS_ID) {
         const sessions = await this.getSessions();
@@ -463,9 +461,9 @@ class MediaFlowTriggerApp extends Homey.App {
       } else {
         targets = [await this.requireSessionForDevice(args.device)];
       }
-      await Promise.all(targets.map(session => this.jellyfin(
-        `/Sessions/${encodeURIComponent(session.Id)}/Message`, { method: 'POST', body },
-      )));
+      await Promise.all(targets.map(session => this.displayMessage(session.Id, {
+        text: args.text, title: args.title, seconds: args.seconds,
+      })));
     }, { includeAll: true });
 
     const playstate = command => async (args) => {
@@ -612,6 +610,111 @@ class MediaFlowTriggerApp extends Homey.App {
     }, MediaFlowTriggerApp.POSTER_LIFETIME_MS);
 
     return image;
+  }
+
+  // --- Devices (added in 1.4.0; optional, nothing here runs until a device is added) ---
+
+  /**
+   * The shared /Sessions reader for player, user and server devices. Created on first use,
+   * so installs without devices behave exactly as before.
+   */
+  getDeviceHub() {
+    if (!this.deviceHub) this.deviceHub = new DeviceHub(this);
+    return this.deviceHub;
+  }
+
+  /**
+   * Asks the devices to refresh soon, e.g. after a webhook event. Never throws, so it can't
+   * affect the Flow triggers that run before it.
+   */
+  notifyDevicesSoon() {
+    try {
+      if (this.deviceHub) this.deviceHub.refreshSoon();
+    } catch (error) {
+      this.error('Could not refresh devices:', error.message);
+    }
+  }
+
+  /**
+   * Writes the poster for an item to a stream, for device album art. Posters are padded to a
+   * square so Homey doesn't stretch them; album covers stay as they are. Falls back to the app artwork.
+   */
+  async pipePoster(imageItemId, stream) {
+    const serverAddress = this.getServerAddress();
+    const apiKey = this.getApiKey();
+    if (serverAddress && apiKey && imageItemId) {
+      try {
+        const response = await jellyfinRequest(
+          serverAddress, apiKey,
+          `/Items/${encodeURIComponent(imageItemId)}/Images/Primary?maxHeight=600&quality=90&format=Jpg`,
+          { headers: { Accept: 'image/jpeg' }, fetchImpl: this.fetchImpl },
+        );
+        const original = Buffer.from(await response.arrayBuffer());
+        let image = original;
+        try {
+          image = padToSquare(original);
+        } catch (error) {
+          this.error(`Could not pad poster for item ${imageItemId}:`, error.message);
+        }
+        stream.end(image);
+        return stream;
+      } catch (error) {
+        this.error(`Could not fetch poster for item ${imageItemId}:`, error.message);
+      }
+    }
+    return fs.createReadStream(path.join(__dirname, 'assets', 'images', 'xlarge.jpg')).pipe(stream);
+  }
+
+  // --- On-screen messages ---
+
+  // Jellyfin clients show a message as a short pop-up (about 3 seconds) whatever TimeoutMs says,
+  // so a longer message is sent again every few seconds until the chosen time is up.
+  static MESSAGE_REPEAT_MS = 3000;
+  static MESSAGE_TOAST_MS = 3500;
+  static DEFAULT_MESSAGE_TITLE = 'Homey';
+
+  /**
+   * Shows a message on one Jellyfin session for about `seconds` seconds. The first message is
+   * sent before this returns (so errors reach the Flow); repeats happen in the background.
+   * A new message to the same session replaces any message still repeating there.
+   */
+  async displayMessage(sessionId, { text, title, seconds }) {
+    const message = String(text || '').trim();
+    if (!message) throw new Error('The message is empty.');
+    const header = String(title || '').trim() || MediaFlowTriggerApp.DEFAULT_MESSAGE_TITLE;
+    const totalMs = Math.round((Number(seconds) > 0 ? Number(seconds) : 10) * 1000);
+    const repeatMs = MediaFlowTriggerApp.MESSAGE_REPEAT_MS;
+    const body = { Header: header, Text: message, TimeoutMs: Math.min(totalMs, MediaFlowTriggerApp.MESSAGE_TOAST_MS) };
+    const send = () => this.jellyfin(`/Sessions/${encodeURIComponent(sessionId)}/Message`, { method: 'POST', body });
+
+    this.messageRepeats = this.messageRepeats || new Map();
+    const previous = this.messageRepeats.get(sessionId);
+    if (previous) this.homey.clearTimeout(previous);
+    this.messageRepeats.delete(sessionId);
+
+    await send();
+
+    let elapsed = 0;
+    const scheduleNext = () => {
+      // Send again while the next pop-up would still start before the time is (nearly) up.
+      if (elapsed + repeatMs >= totalMs - 500) {
+        this.messageRepeats.delete(sessionId);
+        return;
+      }
+      const timer = this.homey.setTimeout(async () => {
+        if (this.messageRepeats.get(sessionId) !== timer) return;
+        elapsed += repeatMs;
+        try {
+          await send();
+          scheduleNext();
+        } catch (error) {
+          this.messageRepeats.delete(sessionId);
+          this.error('Stopped repeating message:', error.message);
+        }
+      }, repeatMs);
+      this.messageRepeats.set(sessionId, timer);
+    };
+    scheduleNext();
   }
 
   // --- Webhook URL ---

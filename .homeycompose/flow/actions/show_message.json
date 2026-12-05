@@ -4,10 +4,10 @@
     "en": "Show a message on a Jellyfin screen"
   },
   "titleFormatted": {
-    "en": "Show [[text]] on [[device]] for [[seconds]] seconds"
+    "en": "Show [[text]] on [[device]] for [[seconds]] seconds, titled [[title]]"
   },
   "hint": {
-    "en": "Shows a pop-up message on a Jellyfin player, for example on your TV. The Jellyfin app must be open on that player."
+    "en": "Shows a pop-up message on a Jellyfin player, for example on your TV. The Jellyfin app must be open on that player. Jellyfin always shows a title before the message: \"Homey\" unless you enter your own. Jellyfin pop-ups last about 3 seconds, so longer messages are sent again until the time is up."
   },
   "args": [
     {
@@ -41,6 +41,17 @@
       "step": 1,
       "placeholder": {
         "en": "10"
+      }
+    },
+    {
+      "name": "title",
+      "type": "text",
+      "required": false,
+      "title": {
+        "en": "Title"
+      },
+      "placeholder": {
+        "en": "Homey"
       }
     }
   ]

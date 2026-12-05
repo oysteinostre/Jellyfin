@@ -1,0 +1,275 @@
+{
+  "triggers": [
+    {
+      "id": "player_media_started",
+      "title": {
+        "en": "Started playing something"
+      },
+      "hint": {
+        "en": "Triggers when this player starts a new movie, episode or track."
+      },
+      "tokens": [
+        {
+          "name": "mediaTitle",
+          "type": "string",
+          "title": {
+            "en": "Media Title"
+          },
+          "example": {
+            "en": "Fight Club"
+          }
+        },
+        {
+          "name": "userName",
+          "type": "string",
+          "title": {
+            "en": "User Name"
+          },
+          "example": {
+            "en": "Bernard"
+          }
+        },
+        {
+          "name": "itemType",
+          "type": "string",
+          "title": {
+            "en": "Item Type"
+          },
+          "example": {
+            "en": "Movie"
+          }
+        }
+      ]
+    },
+    {
+      "id": "player_media_stopped",
+      "title": {
+        "en": "Stopped playing"
+      },
+      "hint": {
+        "en": "Triggers when this player stops playing and has nothing loaded any more."
+      },
+      "tokens": [
+        {
+          "name": "mediaTitle",
+          "type": "string",
+          "title": {
+            "en": "Media Title"
+          },
+          "example": {
+            "en": "Fight Club"
+          }
+        },
+        {
+          "name": "userName",
+          "type": "string",
+          "title": {
+            "en": "User Name"
+          },
+          "example": {
+            "en": "Bernard"
+          }
+        },
+        {
+          "name": "itemType",
+          "type": "string",
+          "title": {
+            "en": "Item Type"
+          },
+          "example": {
+            "en": "Movie"
+          }
+        }
+      ]
+    },
+    {
+      "id": "player_reached_percent",
+      "title": {
+        "en": "Reached a percentage of what's playing"
+      },
+      "titleFormatted": {
+        "en": "Reached [[percent]] % of what's playing"
+      },
+      "hint": {
+        "en": "Triggers once when playback passes this point, for example 95 % for when the credits of a movie start. Jumping past the point also counts."
+      },
+      "args": [
+        {
+          "name": "percent",
+          "type": "number",
+          "title": {
+            "en": "Percent"
+          },
+          "min": 1,
+          "max": 100,
+          "step": 1,
+          "placeholder": {
+            "en": "95"
+          }
+        }
+      ],
+      "tokens": [
+        {
+          "name": "mediaTitle",
+          "type": "string",
+          "title": {
+            "en": "Media Title"
+          },
+          "example": {
+            "en": "Fight Club"
+          }
+        },
+        {
+          "name": "userName",
+          "type": "string",
+          "title": {
+            "en": "User Name"
+          },
+          "example": {
+            "en": "Bernard"
+          }
+        },
+        {
+          "name": "itemType",
+          "type": "string",
+          "title": {
+            "en": "Item Type"
+          },
+          "example": {
+            "en": "Movie"
+          }
+        }
+      ]
+    },
+    {
+      "id": "player_connected",
+      "title": {
+        "en": "Connected to Jellyfin"
+      },
+      "hint": {
+        "en": "Triggers when the Jellyfin app on this player is opened."
+      }
+    },
+    {
+      "id": "player_disconnected",
+      "title": {
+        "en": "Disconnected from Jellyfin"
+      },
+      "hint": {
+        "en": "Triggers when the Jellyfin app on this player is closed or goes offline."
+      }
+    }
+  ],
+  "conditions": [
+    {
+      "id": "player_is_connected",
+      "title": {
+        "en": "Is !{{|not}} connected to Jellyfin"
+      },
+      "hint": {
+        "en": "Checks whether the Jellyfin app on this player is open."
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "player_play_item",
+      "title": {
+        "en": "Play something"
+      },
+      "titleFormatted": {
+        "en": "[[mode]] [[item]]"
+      },
+      "hint": {
+        "en": "Starts a movie, episode, series, album, artist or playlist on this player. The Jellyfin app must be open on the player."
+      },
+      "args": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "title": {
+            "en": "How"
+          },
+          "values": [
+            {
+              "id": "PlayNow",
+              "title": {
+                "en": "Play"
+              }
+            },
+            {
+              "id": "PlayShuffle",
+              "title": {
+                "en": "Shuffle"
+              }
+            },
+            {
+              "id": "PlayInstantMix",
+              "title": {
+                "en": "Play an Instant Mix of"
+              }
+            }
+          ]
+        },
+        {
+          "name": "item",
+          "type": "autocomplete",
+          "title": {
+            "en": "What"
+          },
+          "placeholder": {
+            "en": "Search your Jellyfin library"
+          }
+        }
+      ]
+    },
+    {
+      "id": "player_show_message",
+      "title": {
+        "en": "Show a message"
+      },
+      "titleFormatted": {
+        "en": "Show [[text]] for [[seconds]] seconds, titled [[title]]"
+      },
+      "hint": {
+        "en": "Shows a pop-up message on this player. The Jellyfin app must be open on the player. Jellyfin always shows a title before the message: \"Homey\" unless you enter your own. Jellyfin pop-ups last about 3 seconds, so longer messages are sent again until the time is up."
+      },
+      "args": [
+        {
+          "name": "text",
+          "type": "text",
+          "title": {
+            "en": "Message"
+          },
+          "placeholder": {
+            "en": "Someone is at the door"
+          }
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "title": {
+            "en": "Seconds"
+          },
+          "min": 1,
+          "max": 300,
+          "step": 1,
+          "placeholder": {
+            "en": "10"
+          }
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "title": {
+            "en": "Title"
+          },
+          "placeholder": {
+            "en": "Homey"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "triggers": [
+    {
+      "id": "server_went_offline",
+      "title": {
+        "en": "Went offline"
+      },
+      "hint": {
+        "en": "Triggers when Homey can no longer reach the Jellyfin server."
+      }
+    },
+    {
+      "id": "server_came_online",
+      "title": {
+        "en": "Came back online"
+      },
+      "hint": {
+        "en": "Triggers when Homey can reach the Jellyfin server again."
+      }
+    },
+    {
+      "id": "server_streams_changed",
+      "title": {
+        "en": "Number of streams changed"
+      },
+      "hint": {
+        "en": "Triggers when a stream starts or ends."
+      },
+      "tokens": [
+        {
+          "name": "streams",
+          "type": "number",
+          "title": {
+            "en": "Active streams"
+          },
+          "example": {
+            "en": "2"
+          }
+        },
+        {
+          "name": "transcodes",
+          "type": "number",
+          "title": {
+            "en": "Transcoding"
+          },
+          "example": {
+            "en": "1"
+          }
+        }
+      ]
+    }
+  ],
+  "conditions": [
+    {
+      "id": "server_is_online",
+      "title": {
+        "en": "Is !{{|not}} online"
+      },
+      "hint": {
+        "en": "Checks whether Homey can reach the Jellyfin server."
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "server_restart",
+      "title": {
+        "en": "Restart the server"
+      },
+      "hint": {
+        "en": "Restarts Jellyfin. Everyone watching is interrupted."
+      }
+    },
+    {
+      "id": "server_refresh_library",
+      "title": {
+        "en": "Scan all libraries"
+      },
+      "hint": {
+        "en": "Starts a scan of all Jellyfin libraries for new and changed media."
+      }
+    },
+    {
+      "id": "server_run_task",
+      "title": {
+        "en": "Start a server task"
+      },
+      "titleFormatted": {
+        "en": "Start [[task]]"
+      },
+      "hint": {
+        "en": "Starts a Jellyfin scheduled task of your choice."
+      },
+      "args": [
+        {
+          "name": "task",
+          "type": "autocomplete",
+          "title": {
+            "en": "Task"
+          },
+          "placeholder": {
+            "en": "Choose a task"
+          }
+        }
+      ]
+    }
+  ]
+}
