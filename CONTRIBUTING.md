@@ -3,7 +3,7 @@
 Thanks for wanting to help!
 
 - **Bugs and ideas:** open an issue at https://github.com/oysteinostre/Jellyfin/issues. Include your Homey model and version, your Jellyfin version, and what you expected to happen.
-- **Questions:** ask in the app's Homey Community topic.
+- **Questions:** ask in the [Homey Community topic](https://community.homey.app/t/app-pro-jellyfin-control-and-automate-your-jellyfin-media-server/163350).
 - **Pull requests:** welcome. Keep them small and focused, and run `npm test` and `homey app validate --level publish` before opening one.
 
 ## One rule: don't break existing users

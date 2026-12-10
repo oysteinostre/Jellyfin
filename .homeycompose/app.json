@@ -23,6 +23,7 @@
   "bugs": {
     "url": "https://github.com/oysteinostre/Jellyfin/issues"
   },
+  "homeyCommunityTopicId": 163350,
   "api": {
     "getWebhookUrl": {
       "method": "get",
