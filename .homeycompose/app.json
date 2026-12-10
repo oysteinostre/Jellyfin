@@ -19,6 +19,10 @@
   "author": {
     "name": "Øystein Østre"
   },
+  "source": "https://github.com/oysteinostre/Jellyfin",
+  "bugs": {
+    "url": "https://github.com/oysteinostre/Jellyfin/issues"
+  },
   "api": {
     "getWebhookUrl": {
       "method": "get",
