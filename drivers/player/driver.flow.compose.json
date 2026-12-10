@@ -3,10 +3,10 @@
     {
       "id": "player_media_started",
       "title": {
-        "en": "Started playing something"
+        "en": "A new title started"
       },
       "hint": {
-        "en": "Triggers when this player starts a new movie, episode or track."
+        "en": "Triggers when this player starts a different movie, episode or track. Pausing and resuming don't count."
       },
       "tokens": [
         {
@@ -44,10 +44,10 @@
     {
       "id": "player_media_stopped",
       "title": {
-        "en": "Stopped playing"
+        "en": "Playback ended"
       },
       "hint": {
-        "en": "Triggers when this player stops playing and has nothing loaded any more."
+        "en": "Triggers when this player stops and has nothing loaded any more, for example at the end of a movie. Pausing doesn't count."
       },
       "tokens": [
         {
