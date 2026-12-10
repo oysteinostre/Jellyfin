@@ -1,6 +1,6 @@
 {
   "id": "com.jellyfin.server",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "compatibility": ">=12.1.0",
   "sdk": 3,
   "brandColor": "#007ca6",
@@ -19,6 +19,11 @@
   "author": {
     "name": "Øystein Østre"
   },
+  "source": "https://github.com/oysteinostre/Jellyfin",
+  "bugs": {
+    "url": "https://github.com/oysteinostre/Jellyfin/issues"
+  },
+  "homeyCommunityTopicId": 163350,
   "api": {
     "getWebhookUrl": {
       "method": "get",

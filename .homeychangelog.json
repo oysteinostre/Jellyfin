@@ -37,5 +37,8 @@
   },
   "1.4.0": {
     "en": "New, optional devices: add your Jellyfin players (with now playing, play/pause, next, volume and poster), your Jellyfin server (online, streams, transcoding, restart pending) and Jellyfin users (watching or not). Everything from earlier versions keeps working as before, and nothing changes unless you add a device. Player and user devices can trigger when playback reaches a percentage, for example to turn the lights on when the credits start. The message card now lets you choose the title, and longer messages stay on screen for the time you set."
+  },
+  "1.4.1": {
+    "en": "New, optional devices: add your Jellyfin players (with now playing, play/pause, next, volume and poster), your Jellyfin server (online, streams, transcoding, restart pending) and Jellyfin users (watching or not). Everything from earlier versions keeps working as before, and nothing changes unless you add a device. Player and user devices can trigger when playback reaches a percentage, for example to turn the lights on when the credits start. The message card now lets you choose the title, and longer messages stay on screen for the time you set. Clearer names for the player's \"new title started\" and \"playback ended\" cards, and new device icons."
   }
 }

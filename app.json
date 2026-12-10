@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.jellyfin.server",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "compatibility": ">=12.1.0",
   "sdk": 3,
   "brandColor": "#007ca6",
@@ -20,6 +20,11 @@
   "author": {
     "name": "Øystein Østre"
   },
+  "source": "https://github.com/oysteinostre/Jellyfin",
+  "bugs": {
+    "url": "https://github.com/oysteinostre/Jellyfin/issues"
+  },
+  "homeyCommunityTopicId": 163350,
   "api": {
     "getWebhookUrl": {
       "method": "get",
@@ -499,10 +504,10 @@
       {
         "id": "player_media_started",
         "title": {
-          "en": "Started playing something"
+          "en": "A new title started"
         },
         "hint": {
-          "en": "Triggers when this player starts a new movie, episode or track."
+          "en": "Triggers when this player starts a different movie, episode or track. Pausing and resuming don't count."
         },
         "tokens": [
           {
@@ -547,10 +552,10 @@
       {
         "id": "player_media_stopped",
         "title": {
-          "en": "Stopped playing"
+          "en": "Playback ended"
         },
         "hint": {
-          "en": "Triggers when this player stops playing and has nothing loaded any more."
+          "en": "Triggers when this player stops and has nothing loaded any more, for example at the end of a movie. Pausing doesn't count."
         },
         "tokens": [
           {
